@@ -1,0 +1,67 @@
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { ConfidenceGauge } from '@/components/ui/ConfidenceGauge';
+import { Brand } from '@/constants/Colors';
+import { money } from '@/lib/format';
+import type { ScanItem } from '@/lib/scanner/useScanQueue';
+
+export function ScanFeedRow({ item, onRetry }: { item: ScanItem; onRetry: (id: string) => void }) {
+  const result = item.result;
+  const card = result?.card;
+
+  return (
+    <View style={styles.row}>
+      <Image source={{ uri: item.localUri }} style={styles.thumb} accessibilityIgnoresInvertColors />
+      <View style={styles.body}>
+        {item.status === 'done' && card ? (
+          <>
+            <Text numberOfLines={1} style={styles.player}>
+              {card.player_name}
+            </Text>
+            <Text numberOfLines={1} style={styles.meta}>
+              {card.set_label ?? 'No set match'}
+              {card.card_number ? ` #${card.card_number}` : ''}
+              {card.parallel !== 'Base' ? ` · ${card.parallel}` : ''}
+            </Text>
+            <Text numberOfLines={1} style={styles.meta}>
+              Raw {money(card.estimated_raw_value)} · Graded {money(card.last_sold_graded_value)}
+              {result.set_progress ? ` · Set ${result.set_progress.completion_percentage}%` : ''}
+            </Text>
+          </>
+        ) : item.status === 'error' ? (
+          <>
+            <Text style={[styles.player, { color: Brand.danger }]}>{item.upgradeRequired ? 'Free scans used up' : 'Scan failed'}</Text>
+            <Text numberOfLines={2} style={styles.meta}>
+              {item.error}
+            </Text>
+          </>
+        ) : (
+          <>
+            <Text style={styles.player}>{item.status === 'uploading' ? 'Identifying card…' : 'Queued'}</Text>
+            <Text style={styles.meta}>{item.storageLocation ?? 'No storage location'}</Text>
+          </>
+        )}
+      </View>
+      <View style={styles.trailing}>
+        {item.status === 'done' && <ConfidenceGauge score={result?.ttm_confidence?.score ?? null} compact />}
+        {item.status === 'uploading' && <ActivityIndicator color={Brand.red} />}
+        {item.status === 'error' && !item.upgradeRequired && (
+          <Pressable accessibilityRole="button" onPress={() => onRetry(item.id)} style={styles.retry}>
+            <Text style={styles.retryText}>Retry</Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.12)' },
+  thumb: { width: 40, height: 56, borderRadius: 4, backgroundColor: '#1F2937' },
+  body: { flex: 1, minWidth: 0 },
+  player: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  meta: { color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 1 },
+  trailing: { alignItems: 'flex-end', justifyContent: 'center', minWidth: 60 },
+  retry: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.15)' },
+  retryText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+});
