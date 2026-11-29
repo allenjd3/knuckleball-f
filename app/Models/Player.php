@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Spatie\Sluggable\HasSlug;
@@ -87,6 +88,11 @@ class Player extends Model
     public function path(): string
     {
         return route('players.show', $this->slug);
+    }
+
+    public function userCards(): HasMany
+    {
+        return $this->hasMany(UserCard::class);
     }
 
     public function latestMail(): HasOne

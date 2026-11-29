@@ -2,6 +2,11 @@
 
 namespace App\Providers;
 
+use App\Services\CardIntelligence\CardMarketPricingService;
+use App\Services\CardIntelligence\CardRecognitionService;
+use App\Services\CardIntelligence\Drivers\CardSightRecognitionDriver;
+use App\Services\CardIntelligence\Drivers\SportsCardsProPricingDriver;
+use App\Services\CardIntelligence\Drivers\XimilarRecognitionDriver;
 use Filament\Forms\Components\FileUpload;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Support\Colors\Color;
@@ -18,7 +23,24 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(CardRecognitionService::class, fn ($app) => new CardRecognitionService(
+            collect(config('knuckleball.card_intelligence.recognition_drivers'))
+                ->map(fn (string $driver) => match (trim($driver)) {
+                    'cardsight' => $app->make(CardSightRecognitionDriver::class),
+                    'ximilar' => $app->make(XimilarRecognitionDriver::class),
+                    default => null,
+                })
+                ->filter()
+                ->values()
+                ->all()
+        ));
+
+        $this->app->bind(CardMarketPricingService::class, fn ($app) => new CardMarketPricingService(
+            match (config('knuckleball.card_intelligence.pricing_driver')) {
+                'sportscardspro' => $app->make(SportsCardsProPricingDriver::class),
+                default => null,
+            }
+        ));
     }
 
     /**

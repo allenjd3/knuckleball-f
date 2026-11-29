@@ -2,15 +2,20 @@
 
 namespace App\Models;
 
+use App\Enums\EntitlementSource;
 use App\Enums\Role;
+use App\Enums\TtmStatus;
 use App\Traits\HasProfilePhoto;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Laravel\Cashier\Billable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
@@ -31,6 +36,7 @@ class User extends Authenticatable implements FilamentUser
         'remember_token',
         'two_factor_recovery_codes',
         'two_factor_secret',
+        'expo_push_token',
     ];
 
     protected $appends = [
@@ -78,6 +84,104 @@ class User extends Authenticatable implements FilamentUser
     public function inPersonAutographs(): HasMany
     {
         return $this->hasMany(InPersonAutograph::class);
+    }
+
+    public function userCards(): HasMany
+    {
+        return $this->hasMany(UserCard::class);
+    }
+
+    public function trackedSets(): HasMany
+    {
+        return $this->hasMany(UserTrackedSet::class);
+    }
+
+    public function isPro(): bool
+    {
+        return $this->pro_expires_at?->isFuture() ?? false;
+    }
+
+    public function scopePro(Builder $query): Builder
+    {
+        return $query->where('pro_expires_at', '>', now());
+    }
+
+    /**
+     * Extend Pro access from a billing provider. Access never shrinks here, so a
+     * user who pays on both web and mobile keeps the later expiry.
+     */
+    public function grantProUntil(Carbon $expiresAt, EntitlementSource $source): void
+    {
+        if ($this->pro_expires_at && $this->pro_expires_at->greaterThan($expiresAt)) {
+            return;
+        }
+
+        $this->forceFill([
+            'pro_expires_at' => $expiresAt,
+            'pro_entitlement_source' => $source->value,
+        ])->save();
+    }
+
+    /**
+     * End Pro access, but only when the provider revoking it is the one that
+     * granted the current entitlement.
+     */
+    public function revokePro(EntitlementSource $source, ?Carbon $endedAt = null): void
+    {
+        if ($this->pro_entitlement_source !== null && $this->pro_entitlement_source !== $source->value) {
+            return;
+        }
+
+        $this->forceFill(['pro_expires_at' => $endedAt ?? now()])->save();
+    }
+
+    public function revenueCatAppUserId(): string
+    {
+        if (! $this->revenuecat_app_user_id) {
+            $this->forceFill(['revenuecat_app_user_id' => 'kb_' . Str::uuid()->toString()])->save();
+        }
+
+        return $this->revenuecat_app_user_id;
+    }
+
+    /**
+     * Free members get a monthly scan allowance; the counter rolls over a
+     * month after the window opened.
+     */
+    public function remainingFreeScans(): ?int
+    {
+        if ($this->isPro()) {
+            return null;
+        }
+
+        $this->resetScanWindowIfExpired();
+
+        return max(0, (int) config('knuckleball.pro.free_scan_limit') - (int) $this->monthly_scan_count);
+    }
+
+    public function hasReachedFreeScanLimit(): bool
+    {
+        return $this->remainingFreeScans() === 0;
+    }
+
+    public function recordScan(): void
+    {
+        $this->resetScanWindowIfExpired();
+
+        $this->forceFill([
+            'monthly_scan_count' => (int) $this->monthly_scan_count + 1,
+            'scan_count_reset_at' => $this->scan_count_reset_at ?? now()->addMonth(),
+        ])->save();
+    }
+
+    public function unsignedPlayerIds(): array
+    {
+        return $this->userCards()
+            ->where('ttm_status', TtmStatus::Unsigned->value)
+            ->whereNotNull('player_id')
+            ->distinct()
+            ->pluck('player_id')
+            ->all();
     }
 
     public function isSuperAdmin(): bool
@@ -213,6 +317,19 @@ class User extends Authenticatable implements FilamentUser
             'handle_changed_at' => 'datetime',
             'role' => Role::class,
             'card_show_alerts' => 'boolean',
+            'pro_expires_at' => 'datetime',
+            'scan_count_reset_at' => 'datetime',
+            'monthly_scan_count' => 'integer',
         ];
+    }
+
+    private function resetScanWindowIfExpired(): void
+    {
+        if ($this->scan_count_reset_at && $this->scan_count_reset_at->isPast()) {
+            $this->forceFill([
+                'monthly_scan_count' => 0,
+                'scan_count_reset_at' => now()->addMonth(),
+            ])->save();
+        }
     }
 }

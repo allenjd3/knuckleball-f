@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Actions\UpdateFeedItem;
 use App\Events\PostalMailDeleted;
 use App\Jobs\GenerateReturnCard;
+use App\Observers\PostalMailObserver;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
+#[ObservedBy([PostalMailObserver::class])]
 class PostalMail extends Model
 {
     use HasFactory;
@@ -52,6 +55,13 @@ class PostalMail extends Model
     public function player(): BelongsTo
     {
         return $this->signer->signable();
+    }
+
+    public function playerId(): ?int
+    {
+        $signer = $this->signer;
+
+        return $signer && $signer->signable_type === 'player' ? (int) $signer->signable_id : null;
     }
 
     public function card(): HasOne

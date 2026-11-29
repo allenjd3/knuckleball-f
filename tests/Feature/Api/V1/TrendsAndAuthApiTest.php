@@ -1,0 +1,93 @@
+<?php
+
+use App\Models\Player;
+use App\Models\PostalMail;
+use App\Models\User;
+use Laravel\Sanctum\Sanctum;
+
+test('most likely returns is a pro feature', function () {
+    Sanctum::actingAs(User::factory()->create());
+
+    $this->getJson(route('api.v1.trends.most-likely-returns'))
+        ->assertForbidden()
+        ->assertJsonPath('upgrade_required', true);
+});
+
+test('pro members get the ranked most likely returns queue', function () {
+    $player = Player::factory()->create();
+    PostalMail::factory()->create(['signer_id' => $player->signer->id, 'date_sent' => now()->subDays(20), 'returned_date' => now()->subDays(5)]);
+
+    Sanctum::actingAs(User::factory()->create(['pro_expires_at' => now()->addMonth()]));
+
+    $this->getJson(route('api.v1.trends.most-likely-returns'))
+        ->assertSuccessful()
+        ->assertJsonPath('data.0.player.id', $player->id)
+        ->assertJsonPath('data.0.confidence.score', 67);
+});
+
+test('expired pro members lose access', function () {
+    Sanctum::actingAs(User::factory()->create(['pro_expires_at' => now()->subDay()]));
+
+    $this->getJson(route('api.v1.trends.most-likely-returns'))->assertForbidden();
+});
+
+test('recent returns feed is public', function () {
+    $player = Player::factory()->create();
+    PostalMail::factory()->create(['signer_id' => $player->signer->id, 'date_sent' => now()->subDays(20), 'returned_date' => now()->subDays(5)]);
+
+    $this->getJson(route('api.v1.trends.recent-returns'))
+        ->assertSuccessful()
+        ->assertJsonPath('data.0.player.id', $player->id)
+        ->assertJsonPath('data.0.status', 'returned')
+        ->assertJsonPath('data.0.turnaround_days', 15);
+});
+
+test('members can log in from the app and receive a token', function () {
+    $user = User::factory()->create(['email' => 'collector@example.com']);
+
+    $response = $this->postJson(route('api.v1.auth.login'), [
+        'email' => 'collector@example.com', 'password' => 'password', 'device_name' => 'iPhone',
+    ])->assertSuccessful()
+        ->assertJsonPath('user.id', $user->id)
+        ->assertJsonPath('user.is_pro', false)
+        ->assertJsonPath('user.remaining_free_scans', 50);
+
+    expect($response->json('token'))->toBeString()
+        ->and($user->fresh()->revenuecat_app_user_id)->toStartWith('kb_');
+
+    $this->withToken($response->json('token'))->getJson(route('api.v1.me'))->assertJsonPath('data.id', $user->id);
+});
+
+test('login rejects bad credentials', function () {
+    User::factory()->create(['email' => 'collector@example.com']);
+
+    $this->postJson(route('api.v1.auth.login'), ['email' => 'collector@example.com', 'password' => 'nope', 'device_name' => 'iPhone'])
+        ->assertJsonValidationErrors(['email']);
+});
+
+test('members can register and clear an expo push token', function () {
+    $user = User::factory()->create();
+    Sanctum::actingAs($user);
+
+    $this->postJson(route('api.v1.auth.push-token'), ['expo_push_token' => 'not-a-token'])
+        ->assertJsonValidationErrors(['expo_push_token']);
+
+    $this->postJson(route('api.v1.auth.push-token'), ['expo_push_token' => 'ExponentPushToken[abc123]'])
+        ->assertSuccessful()->assertJsonPath('registered', true);
+    expect($user->fresh()->expo_push_token)->toBe('ExponentPushToken[abc123]');
+
+    $this->postJson(route('api.v1.auth.push-token'), ['expo_push_token' => null])->assertJsonPath('registered', false);
+    expect($user->fresh()->expo_push_token)->toBeNull();
+});
+
+test('profile endpoints return sent mail, returns and stats', function () {
+    $user = User::factory()->create();
+    $pending = PostalMail::factory()->for($user)->unReturned()->create();
+    $returned = PostalMail::factory()->for($user)->returned()->create();
+
+    Sanctum::actingAs($user);
+
+    $this->getJson(route('api.v1.me.mail'))->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $pending->id);
+    $this->getJson(route('api.v1.me.mail', ['status' => 'returned']))->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $returned->id);
+    $this->getJson(route('api.v1.me.stats'))->assertSuccessful()->assertJsonPath('data.collection.total_cards', 0);
+});

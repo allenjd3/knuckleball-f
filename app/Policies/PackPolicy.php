@@ -39,4 +39,14 @@ class PackPolicy
     {
         return $user->id === $pack->user_id || $user->isSuperAdmin();
     }
+
+    public function copy(User $user, Pack $pack): bool
+    {
+        return $pack->isViewableBy($user);
+    }
+
+    public function addItem(User $user, Pack $pack): bool
+    {
+        return $pack->isViewableBy($user) && $pack->acceptsItemsFrom($user);
+    }
 }

@@ -26,6 +26,11 @@ class CardSet extends Model
 
     protected $guarded = [];
 
+    public static function normalizedExternalId(?int $year, ?string $brand, string $name): string
+    {
+        return 'kb:' . str(implode(' ', array_filter([$year, $brand, $name])))->slug();
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -34,6 +39,21 @@ class CardSet extends Model
     public function entries(): HasMany
     {
         return $this->hasMany(SetEntry::class, 'set_id');
+    }
+
+    public function checklistItems(): HasMany
+    {
+        return $this->hasMany(SetChecklistItem::class);
+    }
+
+    public function trackers(): HasMany
+    {
+        return $this->hasMany(UserTrackedSet::class);
+    }
+
+    public function userCards(): HasMany
+    {
+        return $this->hasMany(UserCard::class);
     }
 
     public function followers(): BelongsToMany
@@ -59,6 +79,36 @@ class CardSet extends Model
     public function scopePublic(Builder $query): Builder
     {
         return $query->where('is_public', true);
+    }
+
+    /**
+     * Sets any member can browse and track: catalog sets plus public sets.
+     */
+    public function scopeTrackable(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->whereNotNull('external_set_id')->orWhere('is_public', true));
+    }
+
+    /**
+     * Catalog sets come from card recognition / pricing APIs rather than
+     * being hand-built by a member, so they don't announce themselves in the feed.
+     */
+    public function isCatalogSet(): bool
+    {
+        return $this->external_set_id !== null;
+    }
+
+    public function acceptsContributionsFrom(User $user): bool
+    {
+        return $this->allow_public_contributions
+            || $this->user_id === $user->id
+            || $user->isSuperAdmin()
+            || $user->isEditor();
+    }
+
+    public function displayName(): string
+    {
+        return trim(implode(' ', array_filter([$this->year, $this->manufacturer, $this->name])));
     }
 
     public function path(): string
@@ -88,7 +138,9 @@ class CardSet extends Model
     {
         return [
             'is_public' => 'boolean',
+            'allow_public_contributions' => 'boolean',
             'year' => 'integer',
+            'total_card_count' => 'integer',
         ];
     }
 }
