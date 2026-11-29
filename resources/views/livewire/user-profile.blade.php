@@ -49,7 +49,7 @@
     </div>
 
     @php
-        $tabLabels = ['sent' => 'Sent Mail', 'returns' => 'Returns', 'stats' => 'Stats', 'collection' => 'My Collection', 'packs' => 'My Packs'];
+        $tabLabels = ['activity' => 'Activity', 'sent' => 'Sent Mail', 'returns' => 'Returns', 'stats' => 'Stats', 'collection' => 'My Collection', 'packs' => 'My Packs'];
     @endphp
 
     {{-- Tabs --}}
@@ -71,6 +71,16 @@
                     </button>
                 @endforeach
             </nav>
+        </div>
+
+        {{-- Activity tab --}}
+        <div x-show="tab === 'activity'" x-cloak class="px-4 pt-6 pb-16 flex flex-col gap-3">
+            @forelse ($this->feeds as $feed)
+                <x-dynamic-component :component="$feed->componentName()" :$feed />
+            @empty
+                <p class="text-gray-400 text-sm text-center py-8">No activity yet.</p>
+            @endforelse
+            {{ $this->feeds->links() }}
         </div>
 
         {{-- Sent Mail tab --}}
@@ -160,18 +170,6 @@
                     </div>
                 </div>
             @endif
-
-            <div>
-                <h2 class="text-sm uppercase tracking-widest text-gray-500 font-medium mb-3">Recent Activity</h2>
-                <div class="flex flex-col gap-3">
-                    @forelse ($this->feeds as $feed)
-                        <x-dynamic-component :component="$feed->componentName()" :$feed />
-                    @empty
-                        <p class="text-gray-400 text-sm text-center py-8">No activity yet.</p>
-                    @endforelse
-                    {{ $this->feeds->links() }}
-                </div>
-            </div>
         </div>
 
         {{-- My Collection tab --}}

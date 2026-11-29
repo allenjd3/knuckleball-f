@@ -12,12 +12,25 @@ use App\Models\UserCard;
 use App\Models\UserTrackedSet;
 use Livewire\Livewire;
 
-test('the profile shows the five Knuckleball tabs', function () {
+test('the profile shows the activity feed in its own tab alongside the Knuckleball tabs', function () {
     $user = User::factory()->create();
 
     $this->get(route('users.profile', $user))
         ->assertOk()
-        ->assertSeeInOrder(['Sent Mail', 'Returns', 'Stats', 'My Collection', 'My Packs']);
+        ->assertSeeInOrder(['Activity', 'Sent Mail', 'Returns', 'Stats', 'My Collection', 'My Packs']);
+
+    Livewire::test(UserProfile::class, ['user' => $user->slug])
+        ->assertSet('tab', 'activity')
+        ->assertSeeHtml("x-show=\"tab === 'activity'\"")
+        ->assertDontSee('Recent Activity');
+});
+
+test('an unknown tab falls back to the activity feed', function () {
+    $user = User::factory()->create();
+
+    Livewire::withQueryParams(['tab' => 'bogus'])
+        ->test(UserProfile::class, ['user' => $user->slug])
+        ->assertSet('tab', 'activity');
 });
 
 test('sent mail and returns are split into their own tabs', function () {

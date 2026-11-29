@@ -40,14 +40,14 @@ class UserProfile extends Component implements HasActions, HasForms
     use InteractsWithForms;
     use WithPagination;
 
-    public const array TABS = ['sent', 'returns', 'stats', 'collection', 'packs'];
+    public const array TABS = ['activity', 'sent', 'returns', 'stats', 'collection', 'packs'];
 
     public const array CARD_FILTERS = ['all', 'unsigned', 'sent', 'signed', 'for_sale'];
 
     public string $userSlug;
 
     #[Url]
-    public string $tab = 'stats';
+    public string $tab = 'activity';
 
     #[Url(as: 'view')]
     public string $collectionView = 'cards';
@@ -65,7 +65,7 @@ class UserProfile extends Component implements HasActions, HasForms
         $this->userSlug = $user;
 
         if (! in_array($this->tab, self::TABS, true)) {
-            $this->tab = 'stats';
+            $this->tab = 'activity';
         }
     }
 
