@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 import { Brand } from '@/constants/Colors';
 import { api, ApiError } from '@/lib/api';
 import type { Pack } from '@/lib/api/types';
+import { capitalize } from '@/lib/format';
 import { copyPackToProfile } from '@/lib/useCollection';
 
 export default function PackDetailScreen() {
@@ -33,7 +34,7 @@ export default function PackDetailScreen() {
       <Stack.Screen options={{ title: pack.title }} />
       <Text style={styles.title}>{pack.title}</Text>
       <Text style={styles.meta}>
-        {pack.visibility}
+        {capitalize(pack.visibility)}
         {pack.owner ? ` · by @${pack.owner.handle}` : ''}
       </Text>
       {pack.description ? <Text style={styles.description}>{pack.description}</Text> : null}
@@ -78,7 +79,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.canvas },
   content: { padding: 16, paddingBottom: 40 },
   title: { fontSize: 22, fontWeight: '900', color: Brand.ink },
-  meta: { fontSize: 12, color: Brand.muted, marginTop: 2, textTransform: 'capitalize' },
+  meta: { fontSize: 12, color: Brand.muted, marginTop: 2 },
   description: { fontSize: 14, color: Brand.ink, marginTop: 10, lineHeight: 20 },
   button: { marginTop: 16, backgroundColor: Brand.red, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
   buttonText: { color: '#fff', fontWeight: '700' },

@@ -14,3 +14,7 @@ export function cardTitle(card: { set_label: string | null; card_number: string 
   if (card.parallel && card.parallel !== 'Base') parts.push(card.parallel);
   return parts.join(' · ');
 }
+
+export function capitalize(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}

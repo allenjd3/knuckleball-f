@@ -2,7 +2,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, FlatList, Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScanFeedRow } from '@/components/scanner/ScanFeedRow';
@@ -42,6 +42,9 @@ export default function ScannerScreen() {
       Haptics.selectionAsync().catch(() => undefined);
       const photo = await camera.current.takePictureAsync({ quality: 0.85, shutterSound: false });
       if (photo?.uri) enqueue(photo.uri, storageLocation, autoAddToSet);
+    } catch {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
+      Alert.alert('Camera not ready', 'Give the camera a moment to focus, then try again.');
     } finally {
       setCapturing(false);
     }

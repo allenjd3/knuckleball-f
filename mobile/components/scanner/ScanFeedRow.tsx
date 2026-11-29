@@ -43,7 +43,7 @@ export function ScanFeedRow({ item, onRetry }: { item: ScanItem; onRetry: (id: s
         )}
       </View>
       <View style={styles.trailing}>
-        {item.status === 'done' && <ConfidenceGauge score={result?.ttm_confidence?.score ?? null} compact />}
+        {item.status === 'done' && <ConfidenceGauge score={result?.ttm_confidence?.score ?? null} compact onDark />}
         {item.status === 'uploading' && <ActivityIndicator color={Brand.red} />}
         {item.status === 'error' && !item.upgradeRequired && (
           <Pressable accessibilityRole="button" onPress={() => onRetry(item.id)} style={styles.retry}>

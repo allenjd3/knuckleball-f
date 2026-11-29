@@ -26,7 +26,7 @@ const TARGET_WIDTH = 1024;
 /** Resize to a 1024px-wide JPEG so uploads stay fast on cellular. */
 export async function prepareCardImage(uri: string): Promise<string> {
   const context = ImageManipulator.manipulate(uri);
-  context.resize({ width: TARGET_WIDTH, height: null });
+  context.resize({ width: TARGET_WIDTH });
   const image = await context.renderAsync();
   const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
   return saved.uri;
