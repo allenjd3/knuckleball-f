@@ -82,6 +82,14 @@ class CardSet extends Model
     }
 
     /**
+     * Hand-built member set trackers, excluding catalog sets.
+     */
+    public function scopePersonal(Builder $query): Builder
+    {
+        return $query->whereNull('external_set_id');
+    }
+
+    /**
      * Sets any member can browse and track: catalog sets plus public sets.
      */
     public function scopeTrackable(Builder $query): Builder

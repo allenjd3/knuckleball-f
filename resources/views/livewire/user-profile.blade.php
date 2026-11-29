@@ -48,245 +48,491 @@
         </div>
     </div>
 
-    <div class="px-4 space-y-8 mt-4">
-
-        {{-- Stats card --}}
-        <x-stats-card :stats="$this->stats">
-            <x-slot:header>
-                <p class="text-xs font-bold uppercase tracking-widest">All-Time Stats</p>
-                <a href="{{ route('users.snapshot', [$this->user, now()->year]) }}"
-                   class="bg-white rounded-full px-5 py-2 text-xs font-black uppercase tracking-widest hover:bg-white/90 transition-colors shrink-0"
-                   style="color:#D93C3F;">
-                    Share Snapshot ↗
-                </a>
-            </x-slot:header>
-        </x-stats-card>
-
-        {{-- Past Snapshots --}}
-        @if ($this->snapshots->isNotEmpty())
-            <div>
-                <h2 class="text-sm uppercase tracking-widest text-gray-500 font-medium mb-3">Snapshots</h2>
-                <div class="flex gap-3 overflow-x-auto pb-2">
-                    @foreach ($this->snapshots as $snapshot)
-                        <a href="{{ route('users.snapshot', [$this->user, $snapshot->year]) }}"
-                           class="shrink-0 bg-gray-950 text-white rounded-xl p-4 w-36 hover:opacity-80 transition-opacity">
-                            <p class="text-3xl font-black">{{ $snapshot->year }}</p>
-                            <p class="text-xs text-gray-400 mt-1">{{ data_get($snapshot->data, 'total_sends', 0) }} sends</p>
-                            <p class="text-xs text-gray-400">{{ data_get($snapshot->data, 'success_rate', 0) }}% success</p>
-                        </a>
-                    @endforeach
-                </div>
-            </div>
-        @endif
-
-    </div>
+    @php
+        $tabLabels = ['sent' => 'Sent Mail', 'returns' => 'Returns', 'stats' => 'Stats', 'collection' => 'My Collection', 'packs' => 'My Packs'];
+    @endphp
 
     {{-- Tabs --}}
-    <div x-data="{ tab: 'activity' }" class="mt-6">
+    <div x-data="{ tab: $wire.entangle('tab') }" class="mt-6">
 
         {{-- Tab nav --}}
         <div class="sticky top-0 z-10 bg-white border-b border-gray-200 px-4">
-            <div class="flex gap-6">
-                <button
-                    @click="tab = 'activity'"
-                    :class="tab === 'activity'
-                        ? 'border-b-2 border-[#CB504B] text-[#CB504B] font-semibold'
-                        : 'border-b-2 border-transparent text-gray-400 hover:text-gray-600'"
-                    class="py-3 text-sm transition-colors -mb-px">
-                    Activity
-                </button>
-                <button
-                    @click="tab = 'packs'"
-                    :class="tab === 'packs'
-                        ? 'border-b-2 border-[#CB504B] text-[#CB504B] font-semibold'
-                        : 'border-b-2 border-transparent text-gray-400 hover:text-gray-600'"
-                    class="py-3 text-sm transition-colors -mb-px">
-                    Packs
-                </button>
-                <button
-                    @click="tab = 'sets'"
-                    :class="tab === 'sets'
-                        ? 'border-b-2 border-[#CB504B] text-[#CB504B] font-semibold'
-                        : 'border-b-2 border-transparent text-gray-400 hover:text-gray-600'"
-                    class="py-3 text-sm transition-colors -mb-px">
-                    Sets
-                </button>
-                @if ($this->isOwner)
-                <button
-                    @click="tab = 'watchlist'"
-                    :class="tab === 'watchlist'
-                        ? 'border-b-2 border-[#CB504B] text-[#CB504B] font-semibold'
-                        : 'border-b-2 border-transparent text-gray-400 hover:text-gray-600'"
-                    class="py-3 text-sm transition-colors -mb-px">
-                    Watchlist
-                </button>
-                @endif
+            <nav class="flex gap-6 overflow-x-auto" aria-label="Profile sections">
+                @foreach ($tabLabels as $key => $label)
+                    <button
+                        type="button"
+                        wire:key="profile-tab-{{ $key }}"
+                        @click="tab = '{{ $key }}'"
+                        :class="tab === '{{ $key }}'
+                            ? 'border-b-2 border-[#CB504B] text-[#CB504B] font-semibold'
+                            : 'border-b-2 border-transparent text-gray-400 hover:text-gray-600'"
+                        class="py-3 text-sm whitespace-nowrap transition-colors -mb-px">
+                        {{ $label }}
+                    </button>
+                @endforeach
+            </nav>
+        </div>
+
+        {{-- Sent Mail tab --}}
+        <div x-show="tab === 'sent'" x-cloak class="px-4 pt-6 pb-16">
+            @forelse ($this->sentMail as $mail)
+                @php $mailPlayer = $mail->signer?->signable; @endphp
+                <div wire:key="sent-{{ $mail->id }}" class="flex items-center gap-3 bg-white border border-gray-100 rounded-xl p-3 mb-2">
+                    <div class="size-9 rounded-full overflow-hidden bg-gray-100 shrink-0 flex items-center justify-center">
+                        @if ($mailPlayer?->media?->url)
+                            <img src="{{ Storage::url($mailPlayer->media->url) }}" alt="" class="w-full h-full object-cover" />
+                        @else
+                            <x-heroicon-o-envelope class="size-4 text-gray-300" />
+                        @endif
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <a href="{{ $mailPlayer?->path() ?? '#' }}" class="font-medium text-sm text-gray-900 hover:underline truncate block">{{ $mailPlayer?->name ?? 'Unknown signer' }}</a>
+                        <p class="text-xs text-gray-500">Sent {{ $mail->date_sent?->format('M j, Y') ?? '—' }}</p>
+                    </div>
+                    <span class="text-xs font-semibold rounded-full px-2 py-0.5 bg-amber-100 text-amber-800 shrink-0">
+                        {{ $mail->date_sent ? (int) $mail->date_sent->diffInDays(now()) . ' days out' : 'In the mail' }}
+                    </span>
+                </div>
+            @empty
+                <p class="text-gray-400 text-sm text-center py-8">No mail out right now.</p>
+            @endforelse
+            {{ $this->sentMail->links() }}
+        </div>
+
+        {{-- Returns tab --}}
+        <div x-show="tab === 'returns'" x-cloak class="px-4 pt-6 pb-16">
+            @forelse ($this->returnedMail as $mail)
+                @php $mailPlayer = $mail->signer?->signable; @endphp
+                <a href="{{ route('returns.show', $mail) }}" wire:key="return-{{ $mail->id }}" class="flex items-center gap-3 bg-white border border-gray-100 rounded-xl p-3 mb-2 hover:border-gray-300 transition-colors">
+                    <div class="size-9 rounded-full overflow-hidden bg-gray-100 shrink-0 flex items-center justify-center">
+                        @if ($mailPlayer?->media?->url)
+                            <img src="{{ Storage::url($mailPlayer->media->url) }}" alt="" class="w-full h-full object-cover" />
+                        @else
+                            <x-heroicon-o-user class="size-4 text-gray-300" />
+                        @endif
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="font-medium text-sm text-gray-900 truncate">{{ $mailPlayer?->name ?? 'Unknown signer' }}</p>
+                        <p class="text-xs text-gray-500">
+                            Sent {{ $mail->date_sent?->format('M j, Y') ?? '—' }}
+                            @if ($mail->returned_date) · Back {{ $mail->returned_date->format('M j, Y') }} @endif
+                            @if ($mail->returned_date && $mail->date_sent) · {{ (int) $mail->date_sent->diffInDays($mail->returned_date) }} days @endif
+                        </p>
+                    </div>
+                    @if ($mail->is_failed)
+                        <span class="text-xs font-semibold rounded-full px-2 py-0.5 bg-red-100 text-red-700 shrink-0">RTS / Failed</span>
+                    @else
+                        <span class="text-xs font-semibold rounded-full px-2 py-0.5 bg-green-100 text-green-800 shrink-0">Returned</span>
+                    @endif
+                </a>
+            @empty
+                <p class="text-gray-400 text-sm text-center py-8">No returns logged yet.</p>
+            @endforelse
+            {{ $this->returnedMail->links() }}
+        </div>
+
+        {{-- Stats tab --}}
+        <div x-show="tab === 'stats'" x-cloak class="px-4 pt-6 pb-16 space-y-8">
+            <x-stats-card :stats="$this->stats">
+                <x-slot:header>
+                    <p class="text-xs font-bold uppercase tracking-widest">All-Time Stats</p>
+                    <a href="{{ route('users.snapshot', [$this->user, now()->year]) }}"
+                       class="bg-white rounded-full px-5 py-2 text-xs font-black uppercase tracking-widest hover:bg-white/90 transition-colors shrink-0"
+                       style="color:#D93C3F;">
+                        Share Snapshot ↗
+                    </a>
+                </x-slot:header>
+            </x-stats-card>
+
+            @if ($this->snapshots->isNotEmpty())
+                <div>
+                    <h2 class="text-sm uppercase tracking-widest text-gray-500 font-medium mb-3">Snapshots</h2>
+                    <div class="flex gap-3 overflow-x-auto pb-2">
+                        @foreach ($this->snapshots as $snapshot)
+                            <a href="{{ route('users.snapshot', [$this->user, $snapshot->year]) }}"
+                               wire:key="snapshot-{{ $snapshot->id }}"
+                               class="shrink-0 bg-gray-950 text-white rounded-xl p-4 w-36 hover:opacity-80 transition-opacity">
+                                <p class="text-3xl font-black">{{ $snapshot->year }}</p>
+                                <p class="text-xs text-gray-400 mt-1">{{ data_get($snapshot->data, 'total_sends', 0) }} sends</p>
+                                <p class="text-xs text-gray-400">{{ data_get($snapshot->data, 'success_rate', 0) }}% success</p>
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
+            <div>
+                <h2 class="text-sm uppercase tracking-widest text-gray-500 font-medium mb-3">Recent Activity</h2>
+                <div class="flex flex-col gap-3">
+                    @forelse ($this->feeds as $feed)
+                        <x-dynamic-component :component="$feed->componentName()" :$feed />
+                    @empty
+                        <p class="text-gray-400 text-sm text-center py-8">No activity yet.</p>
+                    @endforelse
+                    {{ $this->feeds->links() }}
+                </div>
             </div>
         </div>
 
-        {{-- Activity tab --}}
-        <div x-show="tab === 'activity'" x-cloak class="px-4 pt-6 pb-16 flex flex-col gap-3">
-            @forelse ($this->feeds as $feed)
-                <x-dynamic-component :component="$feed->componentName()" :$feed />
-            @empty
-                <p class="text-gray-400 text-sm text-center py-8">No activity yet.</p>
-            @endforelse
-            {{ $this->feeds->links() }}
+        {{-- My Collection tab --}}
+        <div x-show="tab === 'collection'" x-cloak class="px-4 pt-6 pb-16 space-y-6">
+            @php $summary = $this->collectionSummary; @endphp
+
+            {{-- Summary strip --}}
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                @foreach ([
+                    ['label' => 'Signed Cards', 'value' => $summary['signed']],
+                    ['label' => 'Sets in Progress', 'value' => $summary['sets_in_progress']],
+                    ['label' => 'Ready to Mail', 'value' => $summary['ready_to_mail']],
+                    ['label' => 'Completion', 'value' => $summary['completion'] . '%'],
+                ] as $stat)
+                    <div class="bg-white border border-gray-200 rounded-xl p-4">
+                        <p class="text-2xl font-black tabular-nums text-gray-900">{{ $stat['value'] }}</p>
+                        <p class="text-[10px] font-bold uppercase tracking-widest text-gray-400 mt-1">{{ $stat['label'] }}</p>
+                    </div>
+                @endforeach
+            </div>
+
+            {{-- Featured showcase shelf --}}
+            @if ($this->featuredCards->isNotEmpty())
+                <div>
+                    <h2 class="text-sm uppercase tracking-widest text-gray-500 font-medium mb-3">Featured Showcase</h2>
+                    <div class="flex gap-4 overflow-x-auto pb-2">
+                        @foreach ($this->featuredCards as $featured)
+                            <div wire:key="featured-{{ $featured->id }}" x-data="{ flipped: false }" class="shrink-0 w-36">
+                                <button type="button" @click="flipped = ! flipped"
+                                        class="block w-full aspect-[5/7] rounded-lg overflow-hidden bg-gray-100 ring-2 ring-amber-300 shadow-sm"
+                                        aria-label="Flip {{ $featured->displayName() }} card">
+                                    @if ($featured->frontImageUrl())
+                                        <img x-show="! flipped || {{ $featured->backImageUrl() ? 'false' : 'true' }}" src="{{ $featured->frontImageUrl() }}" alt="{{ $featured->displayName() }} front" class="w-full h-full object-cover" />
+                                    @endif
+                                    @if ($featured->backImageUrl())
+                                        <img x-show="flipped" x-cloak src="{{ $featured->backImageUrl() }}" alt="{{ $featured->displayName() }} back" class="w-full h-full object-cover" />
+                                    @endif
+                                    @unless ($featured->frontImageUrl())
+                                        <span class="flex h-full items-center justify-center text-xs text-gray-400 p-2 text-center">{{ $featured->displayName() }}</span>
+                                    @endunless
+                                </button>
+                                <p class="text-xs font-semibold truncate mt-1.5">{{ $featured->displayName() }}</p>
+                                <p class="text-xs text-gray-400 truncate">{{ $featured->setLabel() }}</p>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
+            {{-- View toggle --}}
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="inline-flex rounded-lg border border-gray-200 p-0.5 bg-gray-50" role="tablist">
+                    <button type="button" wire:click="$set('collectionView', 'cards')"
+                            class="px-3 py-1.5 text-sm rounded-md {{ $collectionView === 'cards' ? 'bg-white shadow-sm font-semibold text-gray-900' : 'text-gray-500' }}">
+                        All Cards
+                    </button>
+                    <button type="button" wire:click="$set('collectionView', 'sets')"
+                            class="px-3 py-1.5 text-sm rounded-md {{ $collectionView === 'sets' ? 'bg-white shadow-sm font-semibold text-gray-900' : 'text-gray-500' }}">
+                        My Sets
+                    </button>
+                </div>
+                @if ($this->isOwner)
+                    <a href="{{ route('collection.export') }}"
+                       class="inline-flex items-center gap-1.5 text-sm font-medium border border-gray-300 rounded-lg px-3 py-1.5 hover:bg-gray-50">
+                        <x-heroicon-o-arrow-down-tray class="size-4" /> Export CSV
+                    </a>
+                @endif
+            </div>
+
+            @if ($collectionView === 'cards')
+                {{-- Filters --}}
+                <div class="flex flex-wrap items-center gap-2">
+                    @foreach (['all' => 'All', 'unsigned' => 'Unsigned', 'sent' => 'In the Mail', 'signed' => 'Autographed', 'for_sale' => 'For Sale/Trade'] as $filter => $label)
+                        <button type="button" wire:key="card-filter-{{ $filter }}" wire:click="$set('cardFilter', '{{ $filter }}')"
+                                class="px-3 py-1 text-xs rounded-full border transition-colors {{ $cardFilter === $filter ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-300 text-gray-600 hover:bg-gray-50' }}">
+                            {{ $label }}
+                        </button>
+                    @endforeach
+                    @if ($this->storageLocations->isNotEmpty())
+                        <select wire:model.live="storageFilter" aria-label="Storage location"
+                                class="ml-auto text-xs border-gray-300 rounded-lg py-1 pl-2 pr-8">
+                            <option value="">All locations</option>
+                            @foreach ($this->storageLocations as $location)
+                                <option value="{{ $location }}">{{ $location }}</option>
+                            @endforeach
+                        </select>
+                    @endif
+                </div>
+
+                @if ($this->collectionCards->isEmpty())
+                    <div class="text-center py-12">
+                        <x-heroicon-o-rectangle-stack class="size-10 mx-auto mb-3 text-gray-300" />
+                        <p class="text-gray-500 text-sm">{{ $this->isOwner ? 'No cards here yet. Scan cards with the Knuckleball app to fill your collection.' : 'No cards to show.' }}</p>
+                    </div>
+                @else
+                    <div class="bg-white border border-gray-200 rounded-lg overflow-hidden divide-y divide-gray-100">
+                        @foreach ($this->collectionCards as $card)
+                            <div wire:key="collection-card-{{ $card->id }}" class="flex items-center gap-3 p-3">
+                                <div class="size-12 shrink-0 rounded-md overflow-hidden bg-gray-100 flex items-center justify-center">
+                                    @if ($card->frontImageUrl())
+                                        <img src="{{ $card->frontImageUrl() }}" alt="{{ $card->displayName() }}" class="w-full h-full object-cover" />
+                                    @else
+                                        <x-heroicon-o-photo class="size-5 text-gray-300" />
+                                    @endif
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <p class="text-sm font-medium truncate">
+                                        @if ($card->player)
+                                            <a href="{{ $card->player->path() }}" class="hover:underline">{{ $card->displayName() }}</a>
+                                        @else
+                                            {{ $card->displayName() }}
+                                        @endif
+                                    </p>
+                                    <p class="text-xs text-gray-500 truncate">
+                                        {{ $card->setLabel() ?? 'No set' }}@if ($card->card_number) #{{ $card->card_number }}@endif
+                                        @if ($card->parallel !== 'Base') · {{ $card->parallel }} @endif
+                                        @if ($this->isOwner && $card->storage_location) · <x-heroicon-o-archive-box class="size-3 inline -mt-0.5" /> {{ $card->storage_location }} @endif
+                                    </p>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    @if ($card->is_for_sale_or_trade)
+                                        <span class="text-[10px] font-semibold rounded-full px-2 py-0.5 bg-blue-100 text-blue-800">
+                                            {{ $card->asking_price ? '$' . number_format((float) $card->asking_price, 2) : 'For Trade' }}
+                                        </span>
+                                    @endif
+                                    @if ($this->isOwner)
+                                        <button type="button" wire:click="advanceCardStatus({{ $card->id }})"
+                                                title="Advance status"
+                                                class="text-[10px] font-semibold rounded-full px-2 py-0.5 {{ $card->ttm_status->badgeClasses() }}">
+                                            {{ $card->ttm_status->label() }}
+                                        </button>
+                                        <button type="button" wire:click="toggleForSale({{ $card->id }})"
+                                                title="{{ $card->is_for_sale_or_trade ? 'Remove from sale/trade' : 'Mark for sale/trade' }}"
+                                                class="text-gray-400 hover:text-blue-600">
+                                            <x-heroicon-o-currency-dollar class="size-4" />
+                                        </button>
+                                        @if ($card->ttm_status === \App\Enums\TtmStatus::Signed)
+                                            <button type="button" wire:click="toggleFeatured({{ $card->id }})"
+                                                    title="{{ $card->is_featured ? 'Unpin from showcase' : 'Pin to showcase' }}"
+                                                    class="{{ $card->is_featured ? 'text-amber-500' : 'text-gray-400 hover:text-amber-500' }}">
+                                                <x-heroicon-s-star class="size-4" />
+                                            </button>
+                                        @endif
+                                    @else
+                                        <span class="text-[10px] font-semibold rounded-full px-2 py-0.5 {{ $card->ttm_status->badgeClasses() }}">{{ $card->ttm_status->label() }}</span>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                    {{ $this->collectionCards->links() }}
+                @endif
+            @else
+                {{-- My Sets --}}
+                <div class="flex items-center gap-4 text-xs text-gray-500">
+                    <span class="flex items-center gap-1"><span class="size-2.5 rounded-sm bg-green-500"></span> Signed</span>
+                    <span class="flex items-center gap-1"><span class="size-2.5 rounded-sm bg-amber-400"></span> In Transit</span>
+                    <span class="flex items-center gap-1"><span class="size-2.5 rounded-sm bg-slate-400"></span> Owned Unsigned</span>
+                </div>
+
+                @forelse ($this->trackedSets as $row)
+                    @php
+                        $set = $row['set'];
+                        $progress = $row['progress'];
+                        $segments = $progress->segments();
+                    @endphp
+                    <div wire:key="tracked-set-{{ $set->id }}" class="bg-white border border-gray-200 rounded-xl p-4">
+                        <button type="button" wire:click="toggleSet({{ $set->id }})" class="w-full text-left">
+                            <div class="flex items-baseline justify-between gap-3">
+                                <p class="font-semibold text-sm truncate">{{ $set->displayName() }}</p>
+                                <p class="text-xs text-gray-500 shrink-0">{{ $progress->signed }}/{{ $progress->total }} · {{ $progress->completionPercentage() }}%</p>
+                            </div>
+                            <div class="mt-2 flex h-2.5 w-full overflow-hidden rounded-full bg-gray-100" role="img"
+                                 aria-label="{{ $progress->signed }} signed, {{ $progress->inTransit }} in transit, {{ $progress->owned }} owned unsigned of {{ $progress->total }}">
+                                <div class="bg-green-500" style="width: {{ $segments['signed'] }}%"></div>
+                                <div class="bg-amber-400" style="width: {{ $segments['in_transit'] }}%"></div>
+                                <div class="bg-slate-400" style="width: {{ $segments['owned'] }}%"></div>
+                            </div>
+                        </button>
+
+                        @if ($openSetId === $set->id)
+                            @if (count($progress->slots) === 0)
+                                <p class="text-xs text-gray-400 mt-3">No checklist yet. Scanned cards will start filling it in.</p>
+                            @else
+                                <div class="mt-4 grid grid-cols-6 sm:grid-cols-10 md:grid-cols-12 gap-1">
+                                    @foreach ($progress->slots as $slot)
+                                        <div wire:key="slot-{{ $set->id }}-{{ $slot['checklist_item_id'] }}"
+                                             title="#{{ $slot['card_number'] }} {{ $slot['player_name'] }}{{ $slot['parallel'] !== 'Base' ? ' (' . $slot['parallel'] . ')' : '' }}"
+                                             @class([
+                                                 'aspect-square rounded text-[10px] font-semibold flex items-center justify-center truncate',
+                                                 'bg-green-500 text-white' => $slot['status'] === 'signed',
+                                                 'bg-amber-400 text-amber-950' => $slot['status'] === 'in_transit',
+                                                 'bg-slate-400 text-white' => $slot['status'] === 'owned',
+                                                 'bg-gray-100 text-gray-400' => $slot['status'] === 'missing',
+                                             ])>
+                                            {{ $slot['card_number'] }}
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+                        @endif
+                    </div>
+                @empty
+                    <p class="text-gray-400 text-sm text-center py-6">No tracked sets yet.</p>
+                @endforelse
+
+                {{-- Personal set trackers --}}
+                @if ($this->sets->isNotEmpty())
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <h2 class="text-sm uppercase tracking-widest text-gray-500 font-medium">Personal Set Trackers</h2>
+                            @if ($this->isOwner)
+                                <a href="{{ route('sets.index') }}" class="text-sm underline text-gray-500 hover:text-gray-700">Manage</a>
+                            @endif
+                        </div>
+                        <div class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                            @foreach ($this->sets as $set)
+                                @php $pct = $set->completionPercentage(); @endphp
+                                <a href="{{ $set->path() }}" wire:key="personal-set-{{ $set->id }}" class="group block">
+                                    <div class="aspect-[2/3] rounded-lg overflow-hidden bg-gray-100 group-hover:opacity-90 transition-opacity relative">
+                                        @if ($set->cover_image)
+                                            <img src="{{ Storage::url($set->cover_image) }}" alt="{{ $set->name }}" class="w-full h-full object-cover" />
+                                        @else
+                                            <div class="flex flex-col items-center justify-center h-full text-gray-400 p-2 text-center gap-1">
+                                                <x-heroicon-o-squares-2x2 class="size-6" />
+                                                <span class="text-xs leading-tight">{{ $set->name }}</span>
+                                            </div>
+                                        @endif
+                                        @if ($pct > 0)
+                                            <div class="absolute bottom-0 left-0 right-0 h-1 bg-black/20">
+                                                <div class="h-full {{ $pct === 100 ? 'bg-amber-400' : 'bg-[#D93C3F]' }}" style="width: {{ $pct }}%"></div>
+                                            </div>
+                                        @endif
+                                    </div>
+                                    <p class="text-xs font-medium truncate mt-1.5">{{ $set->name }}</p>
+                                    <p class="text-xs text-gray-400">
+                                        {{ $set->entries_count }} {{ Str::plural('card', $set->entries_count) }}
+                                        @if ($pct > 0) · {{ $pct }}% @endif
+                                    </p>
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+                @elseif ($this->isOwner)
+                    <div class="text-center">
+                        <a href="{{ route('sets.index') }}"
+                           class="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors">
+                            <x-heroicon-o-plus class="size-4" /> Create a personal set tracker
+                        </a>
+                    </div>
+                @endif
+            @endif
         </div>
 
-        {{-- Packs tab --}}
-        <div x-show="tab === 'packs'" x-cloak class="px-4 pt-6 pb-16">
-            @if ($this->packs->isNotEmpty())
+        {{-- My Packs tab --}}
+        <div x-show="tab === 'packs'" x-cloak class="px-4 pt-6 pb-16 space-y-10">
+            <div>
                 <div class="flex items-center justify-between mb-4">
                     <p class="text-sm uppercase tracking-widest text-gray-500 font-medium">{{ $this->packs->count() }} {{ Str::plural('Pack', $this->packs->count()) }}</p>
                     @if ($this->isOwner)
                         <a href="{{ route('packs.index') }}" class="text-sm underline text-gray-500 hover:text-gray-700">Manage</a>
+                    @else
+                        <a href="{{ route('packs.browse') }}" class="text-sm underline text-gray-500 hover:text-gray-700">Browse packs</a>
                     @endif
                 </div>
-                <div class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-                    @foreach ($this->packs as $pack)
-                        <a href="{{ $pack->path() }}" class="group block">
-                            <div class="aspect-[2/3] rounded-lg overflow-hidden bg-gray-100 group-hover:opacity-90 transition-opacity">
-                                @if ($pack->cover_image)
-                                    <img src="{{ Storage::url($pack->cover_image) }}" alt="{{ $pack->name }}" class="w-full h-full object-cover" />
-                                @else
-                                    <div class="flex flex-col items-center justify-center h-full text-gray-400 p-2 text-center gap-1">
-                                        <x-heroicon-o-rectangle-stack class="size-6" />
-                                        <span class="text-xs leading-tight">{{ $pack->name }}</span>
+                @if ($this->packs->isNotEmpty())
+                    <div class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                        @foreach ($this->packs as $pack)
+                            <div wire:key="pack-{{ $pack->id }}" class="group">
+                                <a href="{{ $pack->path() }}" class="block">
+                                    <div class="aspect-[2/3] rounded-lg overflow-hidden bg-gray-100 group-hover:opacity-90 transition-opacity relative">
+                                        @if ($pack->cover_image)
+                                            <img src="{{ Storage::url($pack->cover_image) }}" alt="{{ $pack->name }}" class="w-full h-full object-cover" />
+                                        @else
+                                            <div class="flex flex-col items-center justify-center h-full text-gray-400 p-2 text-center gap-1">
+                                                <x-heroicon-o-rectangle-stack class="size-6" />
+                                                <span class="text-xs leading-tight">{{ $pack->name }}</span>
+                                            </div>
+                                        @endif
+                                        <span class="absolute top-1.5 left-1.5 text-[10px] font-semibold rounded-full px-1.5 py-0.5 bg-white/90 text-gray-700">{{ $pack->visibility->label() }}</span>
                                     </div>
+                                    <p class="text-xs font-medium truncate mt-1.5">{{ $pack->name }}</p>
+                                    <p class="text-xs text-gray-400">{{ $pack->players_count + $pack->items_count }} {{ Str::plural('target', $pack->players_count + $pack->items_count) }}</p>
+                                </a>
+                                @if (auth()->check() && ! $this->isOwner)
+                                    <button type="button" wire:click="copyPack({{ $pack->id }})"
+                                            class="mt-1 text-xs font-semibold text-[#CB504B] hover:underline">
+                                        Copy Pack to My Profile
+                                    </button>
                                 @endif
                             </div>
-                            <p class="text-xs font-medium truncate mt-1.5">{{ $pack->name }}</p>
-                            <p class="text-xs text-gray-400">{{ $pack->players_count }} {{ Str::plural('player', $pack->players_count) }}</p>
-                        </a>
-                    @endforeach
-                </div>
-            @else
-                <p class="text-gray-400 text-sm text-center py-8">No packs yet.</p>
-            @endif
-        </div>
-
-        {{-- Sets tab --}}
-        <div x-show="tab === 'sets'" x-cloak class="px-4 pt-6 pb-16">
-            @if ($this->sets->isNotEmpty())
-                <div class="flex items-center justify-between mb-4">
-                    <p class="text-sm uppercase tracking-widest text-gray-500 font-medium">{{ $this->sets->count() }} {{ Str::plural('Set', $this->sets->count()) }}</p>
-                    @if ($this->isOwner)
-                        <div class="flex items-center gap-3">
-                            <a href="{{ route('sets.index') }}"
-                               class="flex items-center gap-1.5 text-sm font-medium bg-gray-900 text-white px-3 py-1.5 rounded-lg hover:bg-gray-700 transition-colors">
-                                <x-heroicon-o-plus class="size-3.5" /> New Set
-                            </a>
-                            <a href="{{ route('sets.index') }}" class="text-sm underline text-gray-500 hover:text-gray-700">Manage</a>
-                        </div>
-                    @endif
-                </div>
-                <div class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-                    @foreach ($this->sets as $set)
-                        @php $pct = $set->completionPercentage(); @endphp
-                        <a href="{{ $set->path() }}" class="group block">
-                            <div class="aspect-[2/3] rounded-lg overflow-hidden bg-gray-100 group-hover:opacity-90 transition-opacity relative">
-                                @if ($set->cover_image)
-                                    <img src="{{ Storage::url($set->cover_image) }}" alt="{{ $set->name }}" class="w-full h-full object-cover" />
-                                @else
-                                    <div class="flex flex-col items-center justify-center h-full text-gray-400 p-2 text-center gap-1">
-                                        <x-heroicon-o-squares-2x2 class="size-6" />
-                                        <span class="text-xs leading-tight">{{ $set->name }}</span>
-                                    </div>
-                                @endif
-                                @if ($pct > 0)
-                                    <div class="absolute bottom-0 left-0 right-0 h-1 bg-black/20">
-                                        <div class="h-full {{ $pct === 100 ? 'bg-amber-400' : 'bg-[#D93C3F]' }}" style="width: {{ $pct }}%"></div>
-                                    </div>
-                                @endif
-                            </div>
-                            <p class="text-xs font-medium truncate mt-1.5">{{ $set->name }}</p>
-                            <p class="text-xs text-gray-400">
-                                {{ $set->entries_count }} {{ Str::plural('card', $set->entries_count) }}
-                                @if ($pct > 0) · {{ $pct }}% @endif
-                            </p>
-                        </a>
-                    @endforeach
-                </div>
-            @else
-                @if ($this->isOwner)
-                    <div class="text-center py-12">
-                        <x-heroicon-o-squares-2x2 class="size-10 mx-auto mb-3 text-gray-300" />
-                        <p class="text-gray-500 text-sm mb-4">Track your signed set completion progress.</p>
-                        <a href="{{ route('sets.index') }}"
-                           class="inline-flex items-center gap-2 bg-gray-900 text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors">
-                            <x-heroicon-o-plus class="size-4" /> Create your first set
-                        </a>
+                        @endforeach
                     </div>
                 @else
-                    <p class="text-gray-400 text-sm text-center py-8">No sets yet.</p>
+                    <p class="text-gray-400 text-sm text-center py-8">No packs yet.</p>
                 @endif
-            @endif
-        </div>
-
-        {{-- Watchlist tab (owner only) --}}
-        @if ($this->isOwner)
-        <div x-show="tab === 'watchlist'" x-cloak class="px-4 pt-6 pb-16">
-            <div class="flex items-center justify-between mb-4">
-                <p class="text-sm uppercase tracking-widest text-gray-500 font-medium">
-                    {{ $this->watchlist->count() }} {{ Str::plural('Player', $this->watchlist->count()) }}
-                </p>
-                <a href="{{ route('watchlist.index') }}" class="text-sm underline text-gray-500 hover:text-gray-700">Manage</a>
             </div>
 
-            @if ($this->watchlist->isEmpty())
-                <div class="text-center py-12">
-                    <x-heroicon-o-eye class="size-10 mx-auto mb-3 text-gray-200" />
-                    <p class="text-gray-500 text-sm mb-1">No players on your watchlist yet.</p>
-                    <p class="text-xs text-gray-400">Add players from their profile page to get signing alerts.</p>
-                </div>
-            @else
-                <div class="space-y-2">
-                    @foreach ($this->watchlist as $player)
-                        <div class="flex items-center gap-3 bg-white border border-gray-100 rounded-xl p-3">
-                            <div class="size-9 rounded-full overflow-hidden bg-gray-100 shrink-0">
-                                @if ($player->media?->url)
-                                    <img src="{{ Storage::url($player->media->url) }}" class="w-full h-full object-cover" />
-                                @else
-                                    <x-heroicon-o-user class="size-4 text-gray-300 m-2.5" />
-                                @endif
-                            </div>
-                            <a href="{{ $player->path() }}" class="flex-1 font-medium text-sm text-gray-900 hover:underline">
-                                {{ $player->name }}
-                            </a>
-                            <button wire:click="removeFromWatchlist({{ $player->id }})"
-                                    class="text-xs text-gray-400 hover:text-red-500 transition-colors shrink-0">
-                                Remove
-                            </button>
-                        </div>
-                    @endforeach
-                </div>
-            @endif
+            {{-- Watchlist (owner only) --}}
+            @if ($this->isOwner)
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <p class="text-sm uppercase tracking-widest text-gray-500 font-medium">
+                            Watchlist · {{ $this->watchlist->count() }} {{ Str::plural('Player', $this->watchlist->count()) }}
+                        </p>
+                        <a href="{{ route('watchlist.index') }}" class="text-sm underline text-gray-500 hover:text-gray-700">Manage</a>
+                    </div>
 
-            {{-- Location alert settings callout --}}
-            <div class="mt-6 bg-blue-50 border border-blue-100 rounded-2xl p-4">
-                <div class="flex items-start gap-3">
-                    <x-heroicon-o-map-pin class="size-5 text-blue-500 shrink-0 mt-0.5" />
-                    <div class="flex-1 min-w-0">
-                        <p class="text-sm font-semibold text-blue-800">Get alerts for events near you</p>
-                        @if ($this->user->zip_code)
-                            <p class="text-xs text-blue-600 mt-0.5">
-                                Alerts set for within <strong>{{ $this->user->radius ?? 50 }} miles</strong> of
-                                <strong>{{ $this->user->zip_code }}</strong>.
-                                @if ($this->user->card_show_alerts) Card show alerts on. @endif
-                            </p>
-                        @else
-                            <p class="text-xs text-blue-600 mt-0.5">Add your zip code in Edit Profile to get notified about signings and shows near you.</p>
-                        @endif
-                        <button wire:click="mountAction('editProfile')"
-                                class="mt-2 text-xs font-semibold text-blue-700 hover:underline">
-                            {{ $this->user->zip_code ? 'Update location →' : 'Set location →' }}
-                        </button>
+                    @if ($this->watchlist->isEmpty())
+                        <div class="text-center py-8">
+                            <x-heroicon-o-eye class="size-10 mx-auto mb-3 text-gray-200" />
+                            <p class="text-gray-500 text-sm mb-1">No players on your watchlist yet.</p>
+                            <p class="text-xs text-gray-400">Add players from their profile page to get signing alerts.</p>
+                        </div>
+                    @else
+                        <div class="space-y-2">
+                            @foreach ($this->watchlist as $player)
+                                <div wire:key="watch-{{ $player->id }}" class="flex items-center gap-3 bg-white border border-gray-100 rounded-xl p-3">
+                                    <div class="size-9 rounded-full overflow-hidden bg-gray-100 shrink-0">
+                                        @if ($player->media?->url)
+                                            <img src="{{ Storage::url($player->media->url) }}" class="w-full h-full object-cover" />
+                                        @else
+                                            <x-heroicon-o-user class="size-4 text-gray-300 m-2.5" />
+                                        @endif
+                                    </div>
+                                    <a href="{{ $player->path() }}" class="flex-1 font-medium text-sm text-gray-900 hover:underline">
+                                        {{ $player->name }}
+                                    </a>
+                                    <button wire:click="removeFromWatchlist({{ $player->id }})"
+                                            class="text-xs text-gray-400 hover:text-red-500 transition-colors shrink-0">
+                                        Remove
+                                    </button>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <div class="mt-6 bg-blue-50 border border-blue-100 rounded-2xl p-4">
+                        <div class="flex items-start gap-3">
+                            <x-heroicon-o-map-pin class="size-5 text-blue-500 shrink-0 mt-0.5" />
+                            <div class="flex-1 min-w-0">
+                                <p class="text-sm font-semibold text-blue-800">Get alerts for events near you</p>
+                                @if ($this->user->zip_code)
+                                    <p class="text-xs text-blue-600 mt-0.5">
+                                        Alerts set for within <strong>{{ $this->user->radius ?? 50 }} miles</strong> of
+                                        <strong>{{ $this->user->zip_code }}</strong>.
+                                        @if ($this->user->card_show_alerts) Card show alerts on. @endif
+                                    </p>
+                                @else
+                                    <p class="text-xs text-blue-600 mt-0.5">Add your zip code in Edit Profile to get notified about signings and shows near you.</p>
+                                @endif
+                                <button wire:click="mountAction('editProfile')"
+                                        class="mt-2 text-xs font-semibold text-blue-700 hover:underline">
+                                    {{ $this->user->zip_code ? 'Update location →' : 'Set location →' }}
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
-            </div>
+            @endif
         </div>
-        @endif
 
     </div>
 

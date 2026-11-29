@@ -24,6 +24,7 @@ class BrowseSets extends Component
     public function sets()
     {
         return CardSet::public()
+            ->personal()
             ->withCount('entries', 'followers')
             ->with('user')
             ->when($this->sort === 'complete', function ($q) {

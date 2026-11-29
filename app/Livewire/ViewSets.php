@@ -24,6 +24,7 @@ class ViewSets extends Component implements HasActions, HasForms
     public function sets()
     {
         return CardSet::query()
+            ->personal()
             ->where('user_id', auth()->id())
             ->withCount('entries')
             ->latest()

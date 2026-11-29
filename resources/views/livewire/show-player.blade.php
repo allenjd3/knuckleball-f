@@ -174,6 +174,45 @@
             @endif
         </div>
     </div>
+    @if ($this->cardsAvailableFromMembers->isNotEmpty())
+        <section class="mt-8 max-w-3xl mx-auto" aria-labelledby="available-from-members">
+            <div class="flex items-center justify-between mb-3">
+                <h2 id="available-from-members" class="text-xs font-bold uppercase tracking-widest text-gray-400">
+                    Available from Members <span class="text-gray-300">(For Sale / Trade)</span>
+                </h2>
+                <span class="text-[10px] font-black uppercase tracking-widest text-white bg-[#D93C3F] rounded-full px-2 py-0.5">Pro</span>
+            </div>
+            <div class="bg-white border border-gray-200 rounded-lg divide-y divide-gray-100 overflow-hidden">
+                @foreach ($this->cardsAvailableFromMembers as $listing)
+                    <div wire:key="member-listing-{{ $listing->id }}" class="flex items-center gap-3 p-3">
+                        <div class="size-12 shrink-0 rounded-md overflow-hidden bg-gray-100 flex items-center justify-center">
+                            @if ($listing->frontImageUrl())
+                                <img src="{{ $listing->frontImageUrl() }}" alt="{{ $listing->displayName() }} card" class="w-full h-full object-cover" />
+                            @else
+                                <x-heroicon-o-photo class="size-5 text-gray-300" />
+                            @endif
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium truncate">
+                                {{ $listing->setLabel() ?? 'Card' }}@if ($listing->card_number) #{{ $listing->card_number }}@endif
+                                @if ($listing->parallel !== 'Base')<span class="text-gray-500"> · {{ $listing->parallel }}</span>@endif
+                            </p>
+                            <p class="text-xs text-gray-500 truncate">
+                                <span class="inline-block rounded-full px-1.5 py-0.5 text-[10px] font-semibold {{ $listing->ttm_status->badgeClasses() }}">{{ $listing->ttm_status->label() }}</span>
+                                @if ($listing->trade_sale_note) · {{ $listing->trade_sale_note }} @endif
+                            </p>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <p class="text-sm font-bold">{{ $listing->asking_price ? '$' . number_format((float) $listing->asking_price, 2) : 'Trade' }}</p>
+                            <a href="{{ $listing->user->path() }}" class="text-xs font-semibold text-[#CB504B] hover:underline">
+                                Message {{ '@' . $listing->user->handle }} →
+                            </a>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    @endif
     <div class="mt-4">
         <livewire:compare-autographs :player="$player" wire:key="compare-autographs-{{ $player->id }}" />
     </div>

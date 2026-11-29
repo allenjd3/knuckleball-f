@@ -33,6 +33,8 @@ use App\Livewire\ViewSets;
 use App\Livewire\ViewTeams;
 use App\Livewire\ViewWantLists;
 use App\Livewire\WatchlistManager;
+use App\Models\User;
+use App\Services\CollectionCsvExporter;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -46,6 +48,10 @@ Route::get('categories/{category}/players', ViewPlayersFromCategory::class)->nam
 Route::get('categories', ViewCategories::class)->name('categories.index');
 Route::get('teams/{team}', ViewPlayersFromTeam::class)->name('teams.show');
 Route::get('feed/{user:slug}', UserProfile::class)->name('users.profile');
+Route::get('u/{user:handle}', fn (User $user) => redirect()->route('users.profile', $user))->name('users.handle');
+Route::get('collection/export.csv', fn (CollectionCsvExporter $exporter) => $exporter->download(request()->user()))
+    ->middleware(['auth'])
+    ->name('collection.export');
 Route::get('feed/{user:slug}/snapshot/{year}', [SnapshotCardController::class, 'show'])->name('users.snapshot');
 Route::get('players', ViewPlayers::class)->name('players.index');
 Route::get('players/{player:slug}', ShowPlayer::class)->middleware([StoreIntendedUrl::class])->name('players.show');

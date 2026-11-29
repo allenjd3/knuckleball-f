@@ -9,6 +9,7 @@ use App\Models\Fee;
 use App\Models\Pack;
 use App\Models\Player;
 use App\Models\Tag;
+use App\Models\UserCard;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
@@ -213,6 +214,22 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
                 $pack = Pack::findOrFail($data['pack_id']);
                 $pack->addPlayer($this->player, $data['note'] ?? null);
             });
+    }
+
+    /**
+     * Cards of this player that Pro members have flagged for sale or trade.
+     */
+    #[Computed]
+    public function cardsAvailableFromMembers()
+    {
+        return UserCard::query()
+            ->forSaleOrTrade()
+            ->where('player_id', $this->player->id)
+            ->whereHas('user', fn ($query) => $query->pro())
+            ->with(['user', 'cardSet'])
+            ->latest('updated_at')
+            ->limit(12)
+            ->get();
     }
 
     #[Computed]
