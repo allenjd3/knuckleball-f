@@ -148,3 +148,16 @@ test('the collection exports as CSV with only the member\'s cards', function () 
 test('the CSV export requires authentication', function () {
     $this->getJson(route('api.v1.collection.export'))->assertUnauthorized();
 });
+
+test('cards cannot be attached to another member\'s private set', function () {
+    $user = User::factory()->create();
+    $privateSet = CardSet::factory()->private()->create();
+    $card = UserCard::factory()->for($user)->create();
+
+    Sanctum::actingAs($user);
+
+    $this->postJson(route('api.v1.collection.store'), ['player_name' => 'Someone', 'card_set_id' => $privateSet->id])->assertForbidden();
+    $this->patchJson(route('api.v1.collection.update', $card), ['card_set_id' => $privateSet->id])->assertForbidden();
+
+    expect($user->trackedSets()->count())->toBe(0)->and($card->fresh()->card_set_id)->toBeNull();
+});

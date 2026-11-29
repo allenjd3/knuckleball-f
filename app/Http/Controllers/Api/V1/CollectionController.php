@@ -71,6 +71,10 @@ class CollectionController extends Controller
         $user = $request->user();
         $data = $request->validated();
 
+        if (isset($data['card_set_id'])) {
+            Gate::authorize('view', CardSet::findOrFail($data['card_set_id']));
+        }
+
         $card = DB::transaction(function () use ($user, $data, $request, $matcher) {
             $player = isset($data['player_id']) ? Player::find($data['player_id']) : $matcher->matchPlayer($data['player_name'] ?? null);
             $parallel = $data['parallel'] ?? 'Base';
@@ -134,6 +138,10 @@ class CollectionController extends Controller
 
     public function update(UpdateUserCardRequest $request, UserCard $card): UserCardResource
     {
+        if ($request->filled('card_set_id')) {
+            Gate::authorize('view', CardSet::findOrFail($request->integer('card_set_id')));
+        }
+
         $data = collect($request->validated())->except(['ttm_status', 'front_image', 'back_image'])->all();
 
         foreach (['front_image' => 'front_image_path', 'back_image' => 'back_image_path'] as $input => $column) {
