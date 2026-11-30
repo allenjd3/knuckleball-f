@@ -1,7 +1,7 @@
 import { Image, StyleSheet, Switch, View } from 'react-native';
-import { Text } from '@/components/ui/Text';
 
 import { StatusPill } from '@/components/ui/StatusPill';
+import { Text } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
 import type { TtmStatus, UserCard } from '@/lib/api/types';
 import { cardTitle, money } from '@/lib/format';

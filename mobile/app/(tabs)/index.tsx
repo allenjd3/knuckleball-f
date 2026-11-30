@@ -3,10 +3,10 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, FlatList, Modal, Pressable, StyleSheet, Switch, View } from 'react-native';
-import { Text, TextInput } from '@/components/ui/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScanFeedRow } from '@/components/scanner/ScanFeedRow';
+import { Text, TextInput } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
 import { Fonts } from '@/constants/Fonts';
 import { useAuth } from '@/lib/auth/AuthContext';

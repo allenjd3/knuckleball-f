@@ -1,8 +1,8 @@
 import { Link } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/ui/Text';
 
 import { SegmentedProgressBar } from '@/components/ui/SegmentedProgressBar';
+import { Text } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
 import type { TrackedSet } from '@/lib/api/types';
 

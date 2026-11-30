@@ -1,7 +1,7 @@
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/ui/Text';
 
 import { ConfidenceGauge } from '@/components/ui/ConfidenceGauge';
+import { Text } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
 import { money } from '@/lib/format';
 import type { ScanItem } from '@/lib/scanner/useScanQueue';

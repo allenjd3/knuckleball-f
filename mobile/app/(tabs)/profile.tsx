@@ -2,13 +2,13 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
 import { FlatList, Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/ui/Text';
 
 import { CollectionCardRow } from '@/components/collection/CollectionCardRow';
 import { PackGrid } from '@/components/collection/PackGrid';
 import { TrackedSetRow } from '@/components/collection/TrackedSetRow';
 import { UpgradeCard } from '@/components/profile/UpgradeCard';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Text } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
 import { Fonts } from '@/constants/Fonts';
 import { api } from '@/lib/api';

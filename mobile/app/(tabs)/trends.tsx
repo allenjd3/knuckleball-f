@@ -1,13 +1,13 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Image, RefreshControl, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/ui/Text';
 
 import { Chip } from '@/components/ui/Chip';
 import { ConfidenceGauge } from '@/components/ui/ConfidenceGauge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ProUpsell } from '@/components/ui/ProUpsell';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { Text } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
 import { api, ApiError } from '@/lib/api';
 import type { MostLikelyReturn, PlayerSummary, RecentReturn, TrendBadge } from '@/lib/api/types';

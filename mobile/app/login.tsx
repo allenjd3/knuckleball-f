@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { Text, TextInput } from '@/components/ui/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 
+import { Text, TextInput } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
 import { Fonts } from '@/constants/Fonts';
 import { ApiError } from '@/lib/api';
@@ -38,6 +39,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <StatusBar style="light" />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.container}>
         <Text style={styles.logo}>Knuckleball</Text>
         <Text style={styles.tagline}>Scan, track and mail your TTM collection.</Text>
@@ -46,6 +48,8 @@ export default function LoginScreen() {
           <TextInput
             style={styles.input}
             placeholder="Email"
+            placeholderTextColor="rgba(255,255,255,0.7)"
+            selectionColor="#fff"
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
@@ -56,6 +60,8 @@ export default function LoginScreen() {
           <TextInput
             style={styles.input}
             placeholder="Password"
+            placeholderTextColor="rgba(255,255,255,0.7)"
+            selectionColor="#fff"
             secureTextEntry
             autoComplete="password"
             textContentType="password"
@@ -67,6 +73,8 @@ export default function LoginScreen() {
             <TextInput
               style={styles.input}
               placeholder="Two-factor code"
+              placeholderTextColor="rgba(255,255,255,0.7)"
+              selectionColor="#fff"
               keyboardType="number-pad"
               textContentType="oneTimeCode"
               value={code}
@@ -75,7 +83,7 @@ export default function LoginScreen() {
           )}
           {error && <Text style={styles.error}>{error}</Text>}
           <Pressable accessibilityRole="button" style={[styles.button, submitting && styles.buttonDisabled]} onPress={submit} disabled={submitting}>
-            {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Sign in</Text>}
+            {submitting ? <ActivityIndicator color={Brand.red} /> : <Text style={styles.buttonText}>Sign in</Text>}
           </Pressable>
         </View>
         <Text style={styles.footnote}>Use the same account as knuckleball.app.</Text>
@@ -85,15 +93,24 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Brand.surface },
+  safe: { flex: 1, backgroundColor: Brand.red },
   container: { flex: 1, justifyContent: 'center', padding: 24 },
-  logo: { fontSize: 38, color: Brand.red, fontFamily: Fonts.display, textAlign: 'center' },
-  tagline: { fontSize: 14, color: Brand.muted, textAlign: 'center', marginTop: 6 },
+  logo: { fontSize: 40, color: '#fff', fontFamily: Fonts.display, textAlign: 'center' },
+  tagline: { fontSize: 14, color: 'rgba(255,255,255,0.85)', textAlign: 'center', marginTop: 6 },
   form: { marginTop: 32, gap: 12 },
-  input: { borderWidth: 1, borderColor: Brand.border, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, backgroundColor: '#fff' },
-  error: { color: Brand.danger, fontSize: 13 },
-  button: { backgroundColor: Brand.red, borderRadius: 10, paddingVertical: 14, alignItems: 'center' },
-  buttonDisabled: { opacity: 0.7 },
-  buttonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  footnote: { fontSize: 12, color: Brand.muted, textAlign: 'center', marginTop: 24 },
+  input: {
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.55)',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: '#fff',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  error: { color: '#fff', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(0,0,0,0.18)', padding: 10, borderRadius: 8, overflow: 'hidden' },
+  button: { backgroundColor: '#fff', borderRadius: 10, paddingVertical: 14, alignItems: 'center' },
+  buttonDisabled: { opacity: 0.8 },
+  buttonText: { color: Brand.red, fontWeight: '700', fontSize: 16 },
+  footnote: { fontSize: 12, color: 'rgba(255,255,255,0.8)', textAlign: 'center', marginTop: 24 },
 });

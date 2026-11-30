@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
-import { Text } from '@/components/ui/Text';
 
+import { Text } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
 
 export function confidenceColor(score: number): string {

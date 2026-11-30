@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet } from 'react-native';
-import { Text } from '@/components/ui/Text';
 
+import { Text } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
 
 export function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {

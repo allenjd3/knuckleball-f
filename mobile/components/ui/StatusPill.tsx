@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet } from 'react-native';
-import { Text } from '@/components/ui/Text';
 
+import { Text } from '@/components/ui/Text';
 import type { TtmStatus } from '@/lib/api/types';
 
 export const STATUS_LABELS: Record<TtmStatus, string> = {

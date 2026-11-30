@@ -1,30 +1,60 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 import { Brand } from '@/constants/Colors';
 import { Fonts } from '@/constants/Fonts';
-import { useClientOnlyValue } from '@/components/useClientOnlyValue';
+
+const TAB_BAR_HEIGHT = 64;
+const TAB_BAR_GAP = 12;
 
 function TabIcon({ name, color }: { name: SymbolViewProps['name']; color: ColorValue }) {
-  return <SymbolView name={name} tintColor={String(color)} size={26} />;
+  return <SymbolView name={name} tintColor={String(color)} size={24} />;
 }
 
+/**
+ * Floating red tab bar, inset from the screen edges.
+ */
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
+  const bottom = Math.max(insets.bottom, TAB_BAR_GAP);
+  const reservedSpace = TAB_BAR_HEIGHT + bottom + 8;
+
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Brand.red,
-        tabBarInactiveTintColor: '#9CA3AF',
+        tabBarActiveTintColor: '#fff',
+        tabBarInactiveTintColor: 'rgba(255,255,255,0.6)',
+        tabBarStyle: {
+          position: 'absolute',
+          left: 16,
+          right: 16,
+          bottom,
+          height: TAB_BAR_HEIGHT,
+          paddingTop: 8,
+          paddingBottom: 8,
+          borderRadius: 24,
+          borderTopWidth: 0,
+          backgroundColor: Brand.red,
+          shadowColor: '#000',
+          shadowOpacity: 0.2,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 6 },
+          elevation: 10,
+        },
+        tabBarLabelStyle: { fontFamily: Fonts.bodyBold, fontSize: 11, fontWeight: '600' },
+        sceneStyle: { paddingBottom: reservedSpace, backgroundColor: Brand.canvas },
         headerShown: useClientOnlyValue(false, true),
         headerTitleStyle: { fontFamily: Fonts.display, fontWeight: '400', letterSpacing: 2 },
-        tabBarLabelStyle: { fontFamily: Fonts.body },
       }}>
       <Tabs.Screen
         name="index"
         options={{
           title: 'Scan',
           headerShown: false,
+          sceneStyle: { paddingBottom: reservedSpace, backgroundColor: '#000' },
           tabBarIcon: ({ color }) => (
             <TabIcon color={color} name={{ ios: 'camera.viewfinder', android: 'photo_camera', web: 'photo_camera' }} />
           ),
