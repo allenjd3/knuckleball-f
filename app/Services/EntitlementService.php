@@ -69,6 +69,20 @@ class EntitlementService
     }
 
     /**
+     * Apply a Stripe subscription object straight away, e.g. right after
+     * checkout, without waiting for the webhook to arrive.
+     *
+     * @param  array<string, mixed>  $subscription
+     */
+    public function syncStripeSubscription(array $subscription): ?User
+    {
+        return $this->handleStripeEvent([
+            'type' => 'customer.subscription.updated',
+            'data' => ['object' => $subscription],
+        ]);
+    }
+
+    /**
      * @param  array<string, mixed>  $payload  a RevenueCat webhook body (`{api_version, event}`)
      */
     public function handleRevenueCatEvent(array $payload): ?User

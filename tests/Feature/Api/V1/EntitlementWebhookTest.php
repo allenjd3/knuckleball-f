@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Services\EntitlementService;
 use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
@@ -124,4 +125,29 @@ test('stripe events with a bad signature are rejected', function () {
     $this->call('POST', route('api.v1.webhooks.entitlements'), [], [], [], [
         'HTTP_STRIPE_SIGNATURE' => 't=1,v1=bad', 'CONTENT_TYPE' => 'application/json',
     ], '{}')->assertBadRequest();
+});
+
+test('a cashier pro subscription grants pro immediately after checkout', function () {
+    config(['knuckleball.pro.stripe_price_ids' => []]);
+    $user = User::factory()->create(['stripe_id' => 'cus_456']);
+
+    app(EntitlementService::class)->syncStripeSubscription([
+        'id' => 'sub_9',
+        'customer' => 'cus_456',
+        'status' => 'active',
+        'metadata' => ['type' => 'pro'],
+        'items' => ['data' => [['price' => ['id' => 'price_unlisted'], 'current_period_end' => now()->addYear()->timestamp]]],
+    ]);
+
+    expect($user->fresh()->isPro())->toBeTrue()
+        ->and($user->fresh()->pro_entitlement_source)->toBe('stripe');
+});
+
+test('the pro stripe price ids are recognised from the billing config', function () {
+    config(['knuckleball.pro.stripe_price_ids' => ['price_pro_monthly_env']]);
+    $user = User::factory()->create(['stripe_id' => 'cus_789']);
+
+    postSignedStripeEvent(stripeSubscriptionEvent('customer.subscription.created', 'active', 'cus_789', 'price_pro_monthly_env'))->assertSuccessful();
+
+    expect($user->fresh()->isPro())->toBeTrue();
 });

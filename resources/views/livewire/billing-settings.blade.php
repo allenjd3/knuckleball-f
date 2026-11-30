@@ -5,6 +5,74 @@
         <p class="text-gray-500 text-sm mt-1">Manage your featured listings, subscriptions, and payment settings.</p>
     </div>
 
+    {{-- ── Knuckleball Pro ───────────────────────────────────────────────── --}}
+    @php
+        $proUser = auth()->user();
+        $proSubscription = $this->proSubscription;
+    @endphp
+    <div id="pro" class="bg-white border border-gray-100 rounded-2xl p-6 mb-6">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-bold uppercase tracking-widest text-gray-500">Knuckleball Pro</h2>
+            @if ($proCheckoutSuccess || $proUser->isPro())
+                <span class="text-xs font-bold px-2.5 py-1 bg-red-50 text-[#D93C3F] rounded-full">Active</span>
+            @endif
+        </div>
+
+        @if ($proCheckoutSuccess)
+            <p class="text-sm text-gray-700">Welcome to Knuckleball Pro! Unlimited scanning, Most Likely Returns and member listings are unlocked.</p>
+        @elseif ($this->hasAppStorePro)
+            <p class="text-sm text-gray-700">You have Knuckleball Pro through the App Store / Google Play until {{ $proUser->pro_expires_at->format('M j, Y') }}.</p>
+            <p class="text-xs text-gray-400 mt-1">Manage that subscription from your phone's store settings.</p>
+        @elseif ($proSubscription && $proSubscription->onGracePeriod())
+            <p class="text-sm text-gray-500 mb-3">
+                Your Pro subscription is cancelled but stays active until {{ $proSubscription->ends_at->format('M j, Y') }}.
+            </p>
+            <button wire:click="resumePro" class="px-4 py-2 text-sm font-semibold text-white rounded-xl" style="background-color:#D93C3F;">
+                Resume Knuckleball Pro
+            </button>
+        @elseif ($proSubscription && $proSubscription->valid())
+            <div class="space-y-1 mb-4">
+                <p class="text-sm text-gray-700">Unlimited scanning, Most Likely Returns, return alerts and member listings are unlocked.</p>
+                @if ($proUser->pro_expires_at)
+                    <p class="text-xs text-gray-400">Renews {{ $proUser->pro_expires_at->format('M j, Y') }}</p>
+                @endif
+            </div>
+            @if ($confirmCancel === 'pro')
+                <div class="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center justify-between gap-4">
+                    <p class="text-sm text-red-700">Cancel Knuckleball Pro? You keep Pro until the end of the billing period.</p>
+                    <div class="flex gap-2 shrink-0">
+                        <button wire:click="$set('confirmCancel', '')" class="px-3 py-1.5 text-xs font-medium border border-gray-200 rounded-lg hover:bg-gray-50">Keep it</button>
+                        <button wire:click="cancelPro" class="px-3 py-1.5 text-xs font-semibold bg-red-600 text-white rounded-lg hover:bg-red-700">Yes, cancel</button>
+                    </div>
+                </div>
+            @else
+                <button wire:click="$set('confirmCancel', 'pro')" class="text-xs text-gray-400 hover:text-red-500 transition-colors">Cancel subscription</button>
+            @endif
+        @else
+            <ul class="text-sm text-gray-600 space-y-1 mb-4">
+                <li>Unlimited card scans (free members get {{ config('knuckleball.pro.free_scan_limit') }} a month)</li>
+                <li>Most Likely Returns, ranked by the TTM Confidence Score</li>
+                <li>Push alerts when players you collect start signing</li>
+                <li>List your cards for sale or trade on player pages</li>
+            </ul>
+            <div class="grid grid-cols-2 gap-3">
+                <button wire:click="openProCheckout('monthly')"
+                        class="border-2 rounded-xl p-4 text-left transition-colors
+                            {{ $proPlan === 'monthly' ? 'border-[#D93C3F] bg-red-50' : 'border-gray-200 hover:border-gray-300' }}">
+                    <p class="text-sm font-bold text-gray-900">Monthly</p>
+                    <p class="text-xl font-extrabold text-gray-900 mt-1">$4.99<span class="text-sm font-normal text-gray-500">/mo</span></p>
+                </button>
+                <button wire:click="openProCheckout('yearly')"
+                        class="relative border-2 rounded-xl p-4 text-left transition-colors
+                            {{ $proPlan === 'yearly' ? 'border-[#D93C3F] bg-red-50' : 'border-gray-200 hover:border-gray-300' }}">
+                    <span class="absolute top-2 right-2 text-[10px] font-bold bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full">Save $19.89</span>
+                    <p class="text-sm font-bold text-gray-900">Yearly</p>
+                    <p class="text-xl font-extrabold text-gray-900 mt-1">$39.99<span class="text-sm font-normal text-gray-500">/yr</span></p>
+                </button>
+            </div>
+        @endif
+    </div>
+
     {{-- ── Promoter Pass ─────────────────────────────────────────────────── --}}
     <div class="bg-white border border-gray-100 rounded-2xl p-6 mb-6">
         <div class="flex items-center justify-between mb-4">
@@ -149,6 +217,44 @@
         </div>
     @endif
 
+    {{-- ── Knuckleball Pro checkout modal ────────────────────────────────── --}}
+    @if ($proCheckoutOpen)
+        <div x-data="knuckleballBillingCheckout('{{ config('cashier.key') }}', 'confirmProSubscription', 'finalizeProSubscription')"
+             x-init="init()"
+             @stripe-pro-intent-ready.window="onIntent($event.detail.clientSecret)"
+             @stripe-pro-payment-action-required.window="onPaymentActionRequired($event.detail.clientSecret)"
+             class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+            <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6" @click.stop>
+                <div class="flex items-center justify-between mb-5">
+                    <div>
+                        <h2 class="text-lg font-bold text-gray-900">Knuckleball Pro</h2>
+                        <p class="text-sm text-gray-500">
+                            @if ($proPlan === 'yearly') $39.99/year @else $4.99/month @endif
+                        </p>
+                    </div>
+                    <button wire:click="$set('proCheckoutOpen', false)" class="text-gray-400 hover:text-gray-600" aria-label="Close">
+                        <x-heroicon-o-x-mark class="size-5" />
+                    </button>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Card Details</label>
+                    <div x-ref="cardElement" class="border border-gray-200 rounded-xl px-3 py-3 bg-white"></div>
+                </div>
+                @if ($proError)
+                    <p class="text-sm text-red-600 mb-3">{{ $proError }}</p>
+                @endif
+                <p x-show="cardError" x-text="cardError" class="text-sm text-red-600 mb-3"></p>
+                <button @click="submit" :disabled="loading || !clientSecret"
+                        class="w-full py-3 rounded-xl text-sm font-semibold text-white disabled:opacity-50"
+                        style="background-color:#D93C3F;">
+                    <span x-show="!loading">Start Knuckleball Pro</span>
+                    <span x-show="loading">Processing…</span>
+                </button>
+                <p class="text-xs text-gray-400 text-center mt-3">Renews automatically. Cancel anytime from this page.</p>
+            </div>
+        </div>
+    @endif
+
     {{-- ── Promoter Pass checkout modal ──────────────────────────────────── --}}
     @if ($promoterCheckoutOpen)
         <div x-data="knuckleballBillingPromoter('{{ config('cashier.key') }}')"
@@ -191,6 +297,39 @@
 @push('scripts')
 <script src="https://js.stripe.com/v3/"></script>
 <script>
+function knuckleballBillingCheckout(stripeKey, confirmMethod, finalizeMethod) {
+    return {
+        stripe: null, card: null, clientSecret: null, loading: false, cardError: '',
+        init() {
+            this.stripe = Stripe(stripeKey);
+            const els = this.stripe.elements();
+            this.$nextTick(() => {
+                this.card = els.create('card', {
+                    style: { base: { fontSize: '15px', color: '#111827', '::placeholder': { color: '#9ca3af' } } },
+                });
+                this.card.mount(this.$refs.cardElement);
+                this.card.on('change', (e) => { this.cardError = e.error ? e.error.message : ''; });
+            });
+        },
+        onIntent(secret) { this.clientSecret = secret; },
+        async submit() {
+            if (this.loading || !this.clientSecret) return;
+            this.loading = true; this.cardError = '';
+            const { setupIntent, error } = await this.stripe.confirmCardSetup(this.clientSecret, {
+                payment_method: { card: this.card },
+            });
+            if (error) { this.cardError = error.message; this.loading = false; return; }
+            await this.$wire.call(confirmMethod, setupIntent.payment_method);
+            this.loading = false;
+        },
+        async onPaymentActionRequired(clientSecret) {
+            const { error } = await this.stripe.confirmCardPayment(clientSecret);
+            if (error) { this.cardError = error.message; return; }
+            await this.$wire.call(finalizeMethod);
+        },
+    };
+}
+
 function knuckleballBillingPromoter(stripeKey) {
     return {
         stripe: null, card: null, clientSecret: null, loading: false, cardError: '',
