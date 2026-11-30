@@ -97,7 +97,7 @@ test('visitors do not see storage locations or the CSV export', function () {
         ->assertSee('Export CSV');
 });
 
-test('owners can advance status, flag for trade and feature cards', function () {
+test('owners can advance a card through the TTM statuses', function () {
     $user = User::factory()->create();
     $card = UserCard::factory()->for($user)->unsigned()->create();
 
@@ -109,9 +109,7 @@ test('owners can advance status, flag for trade and feature cards', function () 
     $component->call('advanceCardStatus', $card->id);
     expect($card->fresh()->ttm_status)->toBe(TtmStatus::Signed);
 
-    $component->call('toggleFeatured', $card->id);
-    expect($card->fresh())->is_featured->toBeTrue()
-        ->and($component->get('featuredCards')->pluck('id')->all())->toBe([$card->id]);
+    expect($card->fresh()->returned_at)->not->toBeNull();
 });
 
 test('visitors cannot change someone else\'s cards', function () {
@@ -269,4 +267,76 @@ test('visitors cannot list someone else\'s card', function () {
         ]);
 
     expect($card->fresh()->is_for_sale_or_trade)->toBeFalse();
+});
+
+test('owners pin favorite returns to the top of their profile', function () {
+    $user = User::factory()->create();
+    $player = Player::factory()->create(['name' => 'Pinned Pete']);
+    $return = PostalMail::factory()->for($user)->returned()->create(['signer_id' => $player->signer->id]);
+    $failed = PostalMail::factory()->for($user)->failed()->create();
+
+    $component = Livewire::actingAs($user)->test(UserProfile::class, ['user' => $user->slug, 'tab' => 'returns'])
+        ->assertSee('Pin a return')
+        ->call('togglePin', $return->id);
+
+    expect($return->fresh()->pinned_at)->not->toBeNull()
+        ->and($component->get('pinnedReturns')->pluck('id')->all())->toBe([$return->id]);
+    $component->assertSee('Pinned Pete');
+
+    $component->call('togglePin', $failed->id);
+    expect($failed->fresh()->pinned_at)->toBeNull();
+
+    $component->call('togglePin', $return->id);
+    expect($return->fresh()->pinned_at)->toBeNull();
+});
+
+test('pinning is capped and does not touch the feed', function () {
+    $user = User::factory()->create();
+    $returns = PostalMail::factory()->count(PostalMail::MAX_PINNED + 1)->for($user)->returned()->create();
+    $originalUpdatedAt = $returns->first()->updated_at;
+
+    $component = Livewire::actingAs($user)->test(UserProfile::class, ['user' => $user->slug]);
+    $returns->each(fn ($mail) => $component->call('togglePin', $mail->id));
+
+    expect($user->postalMails()->whereNotNull('pinned_at')->count())->toBe(PostalMail::MAX_PINNED)
+        ->and($returns->last()->fresh()->pinned_at)->toBeNull()
+        ->and($returns->first()->fresh()->updated_at->equalTo($originalUpdatedAt))->toBeTrue();
+});
+
+test('visitors see pinned returns but cannot pin', function () {
+    $owner = User::factory()->create();
+    $return = PostalMail::factory()->for($owner)->returned()->create();
+    $return->setPinned(true);
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(UserProfile::class, ['user' => $owner->slug])
+        ->assertSee('Pinned Returns')
+        ->assertDontSee('Pin a return')
+        ->call('togglePin', $return->id)
+        ->assertForbidden();
+
+    Livewire::test(UserProfile::class, ['user' => User::factory()->create()->slug])->assertDontSee('Pinned Returns');
+});
+
+test('returns can be searched by player and are counted on the tab', function () {
+    $user = User::factory()->create();
+    $ripken = Player::factory()->create(['name' => 'Cal Ripken Jr.']);
+    $palmer = Player::factory()->create(['name' => 'Jim Palmer']);
+    PostalMail::factory()->for($user)->returned()->create(['signer_id' => $ripken->signer->id]);
+    PostalMail::factory()->for($user)->returned()->create(['signer_id' => $palmer->signer->id]);
+    PostalMail::factory()->for($user)->unReturned()->create(['signer_id' => $palmer->signer->id]);
+
+    $component = Livewire::test(UserProfile::class, ['user' => $user->slug, 'tab' => 'returns']);
+    expect($component->get('returnsCount'))->toBe(2)
+        ->and($component->get('returnedMail'))->toHaveCount(2);
+
+    $component->set('returnsSearch', 'ripken');
+    expect($component->get('returnedMail')->pluck('signer.signable.name')->all())->toBe(['Cal Ripken Jr.']);
+});
+
+test('the menu links straight to my returns', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->get(route('users.profile', $user))
+        ->assertSee(route('users.profile', ['user' => $user, 'tab' => 'returns']), false);
 });

@@ -2,7 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
-import { FlatList, Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { CollectionCardRow } from '@/components/collection/CollectionCardRow';
 import { ListingSheet } from '@/components/collection/ListingSheet';
@@ -10,10 +10,11 @@ import { PackGrid } from '@/components/collection/PackGrid';
 import { TrackedSetRow } from '@/components/collection/TrackedSetRow';
 import { UpgradeCard } from '@/components/profile/UpgradeCard';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Text } from '@/components/ui/Text';
+import { Pill } from '@/components/ui/Pill';
+import { Text, TextInput } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
 import { Fonts } from '@/constants/Fonts';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import type { Pack, PostalMail, ProfileStats, TrackedSet } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { API_URL } from '@/lib/config';
@@ -38,7 +39,7 @@ const NO_FILTERS = {};
 export default function ProfileScreen() {
   const { user, signOut, refreshUser } = useAuth();
   const params = useLocalSearchParams<{ upgrade?: string }>();
-  const [tab, setTab] = useState<ProfileTab>('stats');
+  const [tab, setTab] = useState<ProfileTab>('returns');
   const [upgradeOpened, setShowUpgrade] = useState(false);
   const [unreadMessages, setUnreadMessages] = useState(0);
 
@@ -120,12 +121,132 @@ export default function ProfileScreen() {
 
       <View style={{ flex: 1 }}>
         {tab === 'sent' && <MailList status="sent" />}
-        {tab === 'returns' && <MailList status="returned" />}
+        {tab === 'returns' && <ReturnsPanel />}
         {tab === 'stats' && <StatsPanel />}
         {tab === 'collection' && <CollectionPanel />}
         {tab === 'packs' && <PacksPanel />}
       </View>
     </View>
+  );
+}
+
+function MailStatus({ status }: { status: PostalMail['status'] }) {
+  if (status === 'rts') {
+    return <Text style={styles.failed}>Failed</Text>;
+  }
+
+  return <Pill label={status === 'returned' ? 'Returned' : 'Pending'} tone={status === 'returned' ? 'green' : 'amber'} />;
+}
+
+function ReturnsPanel() {
+  const [returns, setReturns] = useState<PostalMail[]>([]);
+  const [pinned, setPinned] = useState<PostalMail[]>([]);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [list, pins] = await Promise.all([
+        api.profile.mail('returned', { q: search.trim() || undefined }),
+        api.profile.mail('pinned'),
+      ]);
+      setReturns(list.data);
+      setPinned(pins.data);
+    } finally {
+      setLoading(false);
+    }
+  }, [search]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  async function togglePin(item: PostalMail) {
+    try {
+      await api.profile.togglePin(item.id);
+      load();
+    } catch (error) {
+      Alert.alert('Could not pin', error instanceof ApiError ? error.message : undefined);
+    }
+  }
+
+  return (
+    <FlatList
+      data={returns}
+      keyExtractor={(item) => String(item.id)}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
+      keyboardShouldPersistTaps="handled"
+      ListHeaderComponent={
+        <View>
+          {pinned.length > 0 && (
+            <View style={styles.pinnedSection}>
+              <Text style={styles.sectionTitle}>Pinned Returns</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pinnedRow}>
+                {pinned.map((item) => (
+                  <Pressable key={item.id} accessibilityRole="link" style={styles.pinnedCard} onPress={() => WebBrowser.openBrowserAsync(item.url)}>
+                    {item.photo_url ? (
+                      <Image source={{ uri: item.photo_url }} style={styles.pinnedImage} />
+                    ) : (
+                      <View style={[styles.pinnedImage, styles.pinnedPlaceholder]}>
+                        <Text style={styles.pinnedPlaceholderText} numberOfLines={3}>
+                          {item.player?.name}
+                        </Text>
+                      </View>
+                    )}
+                    <Text numberOfLines={1} style={styles.pinnedName}>
+                      {item.player?.name ?? 'Unknown signer'}
+                    </Text>
+                    <Text style={styles.rowMeta}>{item.turnaround_days != null ? `${item.turnaround_days} days` : shortDate(item.returned_date)}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          )}
+          <View style={styles.searchWrap}>
+            <TextInput
+              style={styles.search}
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search returns by player"
+              returnKeyType="search"
+              accessibilityLabel="Search returns"
+            />
+          </View>
+        </View>
+      }
+      renderItem={({ item }) => (
+        <View style={styles.row}>
+          <Pressable accessibilityRole="link" style={styles.rowLink} onPress={() => WebBrowser.openBrowserAsync(item.url)}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowTitle}>{item.player?.name ?? 'Unknown signer'}</Text>
+              <Text style={styles.rowMeta}>
+                Sent {shortDate(item.date_sent)}
+                {item.returned_date ? ` · Back ${shortDate(item.returned_date)}` : ''}
+                {item.turnaround_days != null ? ` · ${item.turnaround_days} days` : ''}
+              </Text>
+            </View>
+            <MailStatus status={item.status} />
+          </Pressable>
+          {item.status === 'returned' && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${item.is_pinned ? 'Unpin' : 'Pin'} ${item.player?.name ?? ''} return`}
+              onPress={() => togglePin(item)}
+              style={styles.pinButton}>
+              <SymbolView
+                name={{ ios: item.is_pinned ? 'bookmark.fill' : 'bookmark', android: 'bookmark', web: 'bookmark' }}
+                tintColor={item.is_pinned ? Brand.red : '#D1D5DB'}
+                size={18}
+              />
+            </Pressable>
+          )}
+        </View>
+      )}
+      ListEmptyComponent={!loading ? <EmptyState title={search ? 'No returns match that search.' : 'No returns logged yet.'} message={search ? undefined : 'Pin up to 6 favorite returns to show them off here.'} /> : undefined}
+    />
   );
 }
 
@@ -163,9 +284,7 @@ function MailList({ status }: { status: 'sent' | 'returned' }) {
               {item.turnaround_days != null ? ` · ${item.turnaround_days} days` : ''}
             </Text>
           </View>
-          <Text style={[styles.statusTag, item.status === 'rts' ? styles.statusRts : item.status === 'returned' ? styles.statusReturned : styles.statusSent]}>
-            {item.status === 'rts' ? 'RTS' : item.status === 'returned' ? 'Returned' : 'In the mail'}
-          </Text>
+          <MailStatus status={item.status} />
         </Pressable>
       )}
       ListEmptyComponent={!loading ? <EmptyState title={status === 'sent' ? 'No mail out right now.' : 'No returns logged yet.'} /> : undefined}
@@ -212,21 +331,6 @@ function StatsPanel() {
         <Summary value={collection?.ready_to_mail ?? 0} label="Ready to Mail" />
         <Summary value={`${collection?.completion_percentage ?? 0}%`} label="Completion" />
       </View>
-      {(stats?.featured ?? []).length > 0 && (
-        <>
-          <Text style={styles.sectionTitle}>Featured Showcase</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 12 }}>
-            {stats!.featured.map((card) => (
-              <View key={card.id} style={styles.featured}>
-                {card.front_image_url ? <Image source={{ uri: card.front_image_url }} style={styles.featuredImage} /> : <View style={styles.featuredImage} />}
-                <Text numberOfLines={1} style={styles.rowTitle}>
-                  {card.player_name}
-                </Text>
-              </View>
-            ))}
-          </ScrollView>
-        </>
-      )}
     </ScrollView>
   );
 }
@@ -342,10 +446,18 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, backgroundColor: Brand.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.border },
   rowTitle: { fontWeight: '700', color: Brand.ink, fontSize: 14 },
   rowMeta: { fontSize: 12, color: Brand.muted, marginTop: 2 },
-  statusTag: { fontSize: 11, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
-  statusSent: { backgroundColor: '#FEF3C7', color: '#92400E' },
-  statusReturned: { backgroundColor: '#DCFCE7', color: '#166534' },
-  statusRts: { backgroundColor: '#FEE2E2', color: '#B91C1C' },
+  failed: { fontSize: 12, fontWeight: '600', color: '#EF4444' },
+  rowLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pinButton: { padding: 6 },
+  searchWrap: { padding: 12, paddingBottom: 8 },
+  search: { borderWidth: 1, borderColor: Brand.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 14, color: Brand.ink, backgroundColor: Brand.surface },
+  pinnedSection: { paddingTop: 4 },
+  pinnedRow: { gap: 12, paddingHorizontal: 12, paddingBottom: 4 },
+  pinnedCard: { width: 96 },
+  pinnedImage: { width: 96, height: 144, borderRadius: 8, backgroundColor: '#F3F4F6' },
+  pinnedPlaceholder: { alignItems: 'center', justifyContent: 'center', padding: 6 },
+  pinnedPlaceholderText: { fontSize: 12, color: '#9CA3AF', textAlign: 'center' },
+  pinnedName: { fontSize: 13, fontWeight: '500', color: Brand.ink, marginTop: 5 },
   statsCard: { margin: 12, padding: 18, borderRadius: 16, backgroundColor: Brand.red },
   statsHeading: { color: '#fff', fontWeight: '700', letterSpacing: 2, fontSize: 11 },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 14 },
@@ -357,8 +469,7 @@ const styles = StyleSheet.create({
   summaryValue: { fontSize: 22, fontWeight: '900', color: Brand.ink, backgroundColor: Brand.surface, paddingTop: 12, paddingHorizontal: 12, borderTopLeftRadius: 12, borderTopRightRadius: 12, borderWidth: 1, borderBottomWidth: 0, borderColor: Brand.border },
   summaryLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1.2, color: Brand.muted, backgroundColor: Brand.surface, paddingBottom: 12, paddingHorizontal: 12, textTransform: 'uppercase', borderBottomLeftRadius: 12, borderBottomRightRadius: 12, borderWidth: 1, borderTopWidth: 0, borderColor: Brand.border },
   sectionTitle: { fontSize: 13, fontFamily: Fonts.display, letterSpacing: 3, color: Brand.muted, textTransform: 'uppercase', paddingHorizontal: 12, marginTop: 12, marginBottom: 4 },
-  featured: { width: 110 },
-  featuredImage: { width: 110, height: 154, borderRadius: 8, backgroundColor: '#F3F4F6', borderWidth: 2, borderColor: '#FCD34D', marginBottom: 4 },
+
   collectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingRight: 12 },
   link: { color: Brand.red, fontWeight: '700', fontSize: 13, marginTop: 8 },
 });

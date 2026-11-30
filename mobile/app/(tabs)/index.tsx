@@ -3,11 +3,12 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, FlatList, Modal, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Alert, FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScanFeedRow } from '@/components/scanner/ScanFeedRow';
 import { Text, TextInput } from '@/components/ui/Text';
+import { ToggleButton } from '@/components/ui/ToggleButton';
 import { Brand } from '@/constants/Colors';
 import { Fonts } from '@/constants/Fonts';
 import { useAuth } from '@/lib/auth/AuthContext';
@@ -89,9 +90,8 @@ export default function ScannerScreen() {
             {storageLocation ?? 'Set storage location'}
           </Text>
         </Pressable>
-        <View style={[styles.pill, styles.toggle]}>
-          <Text style={styles.pillText}>Auto-Add to Set</Text>
-          <Switch value={autoAddToSet} onValueChange={setAutoAddToSet} trackColor={{ true: Brand.red, false: '#4B5563' }} />
+        <View style={styles.toggle}>
+          <ToggleButton label="Auto-Add to Set" value={autoAddToSet} onChange={setAutoAddToSet} onDark />
         </View>
       </SafeAreaView>
 
@@ -174,9 +174,9 @@ const styles = StyleSheet.create({
   permissionButtonText: { color: '#fff', fontWeight: '700' },
   topBar: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 8 },
   pill: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 4 },
-  pillLocked: { backgroundColor: Brand.red },
+  pillLocked: { backgroundColor: 'rgba(0,0,0,0.55)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
   pillText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  toggle: { gap: 6, paddingVertical: 2, marginLeft: 'auto' },
+  toggle: { marginLeft: 'auto', marginTop: 4 },
   statusRow: { position: 'absolute', top: '44%', left: 0, right: 0, alignItems: 'center' },
   statusText: { color: '#fff', backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', fontSize: 12, fontWeight: '600' },
   shutterRow: { position: 'absolute', bottom: '38%', left: 0, right: 0, alignItems: 'center' },

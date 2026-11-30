@@ -91,3 +91,23 @@ test('profile endpoints return sent mail, returns and stats', function () {
     $this->getJson(route('api.v1.me.mail', ['status' => 'returned']))->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $returned->id);
     $this->getJson(route('api.v1.me.stats'))->assertSuccessful()->assertJsonPath('data.collection.total_cards', 0);
 });
+
+test('the api pins returns, searches them and lists pinned returns', function () {
+    $user = User::factory()->create();
+    $ripken = Player::factory()->create(['name' => 'Cal Ripken Jr.']);
+    $return = PostalMail::factory()->for($user)->returned()->create(['signer_id' => $ripken->signer->id]);
+    PostalMail::factory()->for($user)->returned()->create();
+    $failed = PostalMail::factory()->for($user)->failed()->create();
+    $someoneElses = PostalMail::factory()->returned()->create();
+
+    Sanctum::actingAs($user);
+
+    $this->postJson(route('api.v1.me.mail.pin', $return))->assertSuccessful()->assertJsonPath('data.is_pinned', true);
+    $this->postJson(route('api.v1.me.mail.pin', $failed))->assertUnprocessable();
+    $this->postJson(route('api.v1.me.mail.pin', $someoneElses))->assertForbidden();
+
+    $this->getJson(route('api.v1.me.mail', ['status' => 'returned', 'q' => 'ripken']))
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.is_pinned', true);
+    $this->getJson(route('api.v1.me.mail', ['status' => 'pinned']))->assertJsonCount(1, 'data');
+    $this->getJson(route('api.v1.me.stats'))->assertJsonCount(1, 'data.pinned_returns');
+});

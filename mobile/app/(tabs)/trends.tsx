@@ -5,6 +5,7 @@ import { FlatList, Image, RefreshControl, StyleSheet, View } from 'react-native'
 import { Chip } from '@/components/ui/Chip';
 import { ConfidenceGauge } from '@/components/ui/ConfidenceGauge';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Pill } from '@/components/ui/Pill';
 import { ProUpsell } from '@/components/ui/ProUpsell';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Text } from '@/components/ui/Text';
@@ -114,9 +115,7 @@ function Badges({ badges }: { badges: TrendBadge[] }) {
   return (
     <View style={styles.badges}>
       {badges.map((badge) => (
-        <Text key={badge} style={[styles.badge, badge === 'Hot Streak' ? styles.badgeHot : styles.badgeWarn]}>
-          {badge}
-        </Text>
+        <Pill key={badge} label={badge} tone={badge === 'Hot Streak' ? 'red' : 'amber'} />
       ))}
     </View>
   );
@@ -176,7 +175,4 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12, color: Brand.muted, marginTop: 2 },
   ready: { fontSize: 12, color: Brand.ink, fontWeight: '600', marginTop: 3 },
   badges: { flexDirection: 'row', gap: 6, marginTop: 4 },
-  badge: { fontSize: 10, fontWeight: '800', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
-  badgeHot: { backgroundColor: '#FEE2E2', color: Brand.red },
-  badgeWarn: { backgroundColor: '#FEF3C7', color: '#92400E' },
 });

@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
   player: { color: '#fff', fontWeight: '700', fontSize: 14 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   flexShrink: { flexShrink: 1 },
-  duplicate: { fontSize: 10, fontWeight: '700', color: '#1E3A8A', backgroundColor: '#BFDBFE', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, overflow: 'hidden' },
+  duplicate: { fontSize: 10, fontWeight: '600', color: '#fff', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, overflow: 'hidden' },
   meta: { color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 1 },
   trailing: { alignItems: 'flex-end', justifyContent: 'center', minWidth: 60 },
   retry: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.15)' },

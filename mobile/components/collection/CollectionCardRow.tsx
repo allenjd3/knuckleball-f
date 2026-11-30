@@ -1,6 +1,8 @@
-import { Image, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 
+import { Pill } from '@/components/ui/Pill';
 import { StatusPill } from '@/components/ui/StatusPill';
+import { ToggleButton } from '@/components/ui/ToggleButton';
 import { Text } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
 import type { TtmStatus, UserCard } from '@/lib/api/types';
@@ -52,7 +54,7 @@ export function CollectionCardRow({
             disabled={!onEditListing}
             onPress={() => onEditListing?.(card)}
             style={styles.listing}>
-            <Text style={styles.listingPrice}>{card.asking_price != null ? money(card.asking_price) : 'For Trade'}</Text>
+            <Pill label={card.asking_price != null ? money(card.asking_price) : 'For Trade'} />
             {card.trade_sale_note ? (
               <Text style={styles.listingNote} numberOfLines={1}>
                 {card.trade_sale_note}
@@ -64,16 +66,12 @@ export function CollectionCardRow({
       <View style={styles.actions}>
         <StatusPill status={card.ttm_status} onPress={onAdvance && card.ttm_status !== 'signed' ? () => onAdvance(card) : undefined} />
         {onToggleForSale && (
-          <View style={styles.saleToggle}>
-            <Text style={styles.saleLabel}>Sale/Trade</Text>
-            <Switch
-              value={card.is_for_sale_or_trade}
-              onValueChange={(value) => onToggleForSale(card, value)}
-              trackColor={{ true: Brand.red, false: '#D1D5DB' }}
-              style={styles.switch}
-              accessibilityLabel={`For sale or trade: ${card.player_name}`}
-            />
-          </View>
+          <ToggleButton
+            label={card.is_for_sale_or_trade ? 'Listed' : 'Sale/Trade'}
+            value={card.is_for_sale_or_trade}
+            onChange={(value) => onToggleForSale(card, value)}
+            accessibilityLabel={`For sale or trade: ${card.player_name}`}
+          />
         )}
       </View>
     </View>
@@ -89,9 +87,6 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12, color: Brand.muted, marginTop: 1 },
   actions: { alignItems: 'flex-end', gap: 4 },
   listing: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, alignSelf: 'flex-start', maxWidth: '100%' },
-  listingPrice: { fontSize: 11, fontWeight: '700', color: '#1E40AF', backgroundColor: '#DBEAFE', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
   listingNote: { flexShrink: 1, fontSize: 11, color: Brand.muted },
-  saleToggle: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  saleLabel: { fontSize: 10, color: Brand.muted },
-  switch: { transform: [{ scale: 0.75 }] },
+
 });

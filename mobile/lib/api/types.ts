@@ -247,6 +247,8 @@ export interface PostalMail {
   turnaround_days: number | null;
   comment: string | null;
   url: string;
+  is_pinned: boolean;
+  photo_url: string | null;
 }
 
 export interface ProfileStats {
@@ -265,7 +267,7 @@ export interface ProfileStats {
     sets_in_progress: number;
     completion_percentage: number;
   };
-  featured: UserCard[];
+  pinned_returns: PostalMail[];
 }
 
 export type OfferStatus = 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'completed';

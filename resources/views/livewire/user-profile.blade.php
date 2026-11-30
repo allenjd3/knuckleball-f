@@ -55,7 +55,51 @@
 
     @php
         $tabLabels = ['activity' => 'Activity', 'sent' => 'Sent Mail', 'returns' => 'Returns', 'stats' => 'Stats', 'collection' => 'My Collection', 'packs' => 'My Packs'];
+        $tabCounts = ['returns' => $this->returnsCount];
     @endphp
+
+    {{-- Pinned returns --}}
+    @if ($this->pinnedReturns->isNotEmpty() || $this->isOwner)
+        <div class="px-4 mt-6">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm uppercase tracking-widest text-gray-500 font-medium">Pinned Returns</h2>
+                @if ($this->isOwner)
+                    <button type="button" @click="$wire.set('tab', 'returns')" class="text-sm underline text-gray-500 hover:text-gray-700">
+                        {{ $this->pinnedReturns->isEmpty() ? 'Pin a return' : 'Manage' }}
+                    </button>
+                @endif
+            </div>
+            @if ($this->pinnedReturns->isEmpty())
+                <p class="text-sm text-gray-400">Pin up to {{ \App\Models\PostalMail::MAX_PINNED }} favorite returns from your Returns tab to show them off here.</p>
+            @else
+                <div class="grid grid-cols-3 md:grid-cols-6 gap-3">
+                    @foreach ($this->pinnedReturns as $pinned)
+                        @php $pinnedPlayer = $pinned->signer?->signable; $pinnedPhoto = $pinned->showcasePhotoPath(); @endphp
+                        <a href="{{ route('returns.show', $pinned) }}" wire:key="pinned-{{ $pinned->id }}" class="group block">
+                            <div class="aspect-[2/3] rounded-lg overflow-hidden bg-gray-100 group-hover:opacity-90 transition-opacity">
+                                @if ($pinnedPhoto)
+                                    <img src="{{ Storage::url($pinnedPhoto) }}" alt="{{ $pinnedPlayer?->name }} return" class="w-full h-full object-cover" />
+                                @else
+                                    <div class="flex flex-col items-center justify-center h-full text-gray-400 p-2 text-center gap-1">
+                                        <x-heroicon-o-envelope-open class="size-6" />
+                                        <span class="text-xs leading-tight">{{ $pinnedPlayer?->name }}</span>
+                                    </div>
+                                @endif
+                            </div>
+                            <p class="text-xs font-medium truncate mt-1.5">{{ $pinnedPlayer?->name ?? 'Unknown signer' }}</p>
+                            <p class="text-xs text-gray-400">
+                                @if ($pinned->date_sent && $pinned->returned_date)
+                                    {{ (int) $pinned->date_sent->diffInDays($pinned->returned_date) }} days · {{ $pinned->returned_date->format('M Y') }}
+                                @else
+                                    {{ $pinned->returned_date?->format('M j, Y') }}
+                                @endif
+                            </p>
+                        </a>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+    @endif
 
     {{-- Tabs --}}
     <div x-data="{ tab: $wire.entangle('tab') }" class="mt-6">
@@ -73,6 +117,9 @@
                             : 'border-b-2 border-transparent text-gray-400 hover:text-gray-600'"
                         class="py-3 text-sm whitespace-nowrap transition-colors -mb-px">
                         {{ $label }}
+                        @if (isset($tabCounts[$key]))
+                            <span class="ml-0.5 text-xs text-gray-400">{{ number_format($tabCounts[$key]) }}</span>
+                        @endif
                     </button>
                 @endforeach
             </nav>
@@ -104,8 +151,9 @@
                         <a href="{{ $mailPlayer?->path() ?? '#' }}" class="font-medium text-sm text-gray-900 hover:underline truncate block">{{ $mailPlayer?->name ?? 'Unknown signer' }}</a>
                         <p class="text-xs text-gray-500">Sent {{ $mail->date_sent?->format('M j, Y') ?? '—' }}</p>
                     </div>
-                    <span class="text-xs font-semibold rounded-full px-2 py-0.5 bg-amber-100 text-amber-800 shrink-0">
-                        {{ $mail->date_sent ? (int) $mail->date_sent->diffInDays(now()) . ' days out' : 'In the mail' }}
+                    <span class="inline-flex items-center gap-1 text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200 rounded-full px-2 py-0.5 shrink-0">
+                        <x-heroicon-s-clock class="size-3" />
+                        {{ $mail->date_sent ? (int) $mail->date_sent->diffInDays(now()) . ' days out' : 'Pending' }}
                     </span>
                 </div>
             @empty
@@ -116,32 +164,61 @@
 
         {{-- Returns tab --}}
         <div x-show="tab === 'returns'" x-cloak class="px-4 pt-6 pb-16">
+            <div class="mb-4">
+                <label for="returns-search" class="sr-only">Search returns</label>
+                <div class="relative">
+                    <x-heroicon-o-magnifying-glass class="size-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input id="returns-search" type="search" wire:model.live.debounce.300ms="returnsSearch" placeholder="Search returns by player"
+                           class="w-full rounded-lg border border-gray-200 pl-9 pr-3 py-2 text-sm" />
+                </div>
+                @if ($this->isOwner)
+                    <p class="text-xs text-gray-400 mt-2">Pin up to {{ \App\Models\PostalMail::MAX_PINNED }} favorites to the top of your profile.</p>
+                @endif
+            </div>
             @forelse ($this->returnedMail as $mail)
                 @php $mailPlayer = $mail->signer?->signable; @endphp
-                <a href="{{ route('returns.show', $mail) }}" wire:key="return-{{ $mail->id }}" class="flex items-center gap-3 bg-white border border-gray-100 rounded-xl p-3 mb-2 hover:border-gray-300 transition-colors">
-                    <div class="size-9 rounded-full overflow-hidden bg-gray-100 shrink-0 flex items-center justify-center">
-                        @if ($mailPlayer?->media?->url)
-                            <img src="{{ Storage::url($mailPlayer->media->url) }}" alt="" class="w-full h-full object-cover" />
+                <div wire:key="return-{{ $mail->id }}" class="flex items-center gap-3 bg-white border border-gray-100 rounded-xl p-3 mb-2 hover:border-gray-300 transition-colors">
+                    <a href="{{ route('returns.show', $mail) }}" class="flex items-center gap-3 flex-1 min-w-0">
+                        <div class="size-9 rounded-full overflow-hidden bg-gray-100 shrink-0 flex items-center justify-center">
+                            @if ($mailPlayer?->media?->url)
+                                <img src="{{ Storage::url($mailPlayer->media->url) }}" alt="" class="w-full h-full object-cover" />
+                            @else
+                                <x-heroicon-o-user class="size-4 text-gray-300" />
+                            @endif
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="font-medium text-sm text-gray-900 truncate">{{ $mailPlayer?->name ?? 'Unknown signer' }}</p>
+                            <p class="text-xs text-gray-500">
+                                Sent {{ $mail->date_sent?->format('M j, Y') ?? '—' }}
+                                @if ($mail->returned_date) · Back {{ $mail->returned_date->format('M j, Y') }} @endif
+                                @if ($mail->returned_date && $mail->date_sent) · {{ (int) $mail->date_sent->diffInDays($mail->returned_date) }} days @endif
+                            </p>
+                        </div>
+                        @if ($mail->is_failed)
+                            <span class="inline-flex items-center gap-1 text-xs font-semibold text-red-500 shrink-0">
+                                <x-heroicon-o-x-circle class="size-3.5" /> Failed
+                            </span>
                         @else
-                            <x-heroicon-o-user class="size-4 text-gray-300" />
+                            <span class="inline-flex items-center gap-1 text-xs font-medium bg-green-50 text-green-700 border border-green-200 rounded-full px-2 py-0.5 shrink-0">
+                                <x-heroicon-s-check-circle class="size-3" /> Returned
+                            </span>
                         @endif
-                    </div>
-                    <div class="flex-1 min-w-0">
-                        <p class="font-medium text-sm text-gray-900 truncate">{{ $mailPlayer?->name ?? 'Unknown signer' }}</p>
-                        <p class="text-xs text-gray-500">
-                            Sent {{ $mail->date_sent?->format('M j, Y') ?? '—' }}
-                            @if ($mail->returned_date) · Back {{ $mail->returned_date->format('M j, Y') }} @endif
-                            @if ($mail->returned_date && $mail->date_sent) · {{ (int) $mail->date_sent->diffInDays($mail->returned_date) }} days @endif
-                        </p>
-                    </div>
-                    @if ($mail->is_failed)
-                        <span class="text-xs font-semibold rounded-full px-2 py-0.5 bg-red-100 text-red-700 shrink-0">RTS / Failed</span>
-                    @else
-                        <span class="text-xs font-semibold rounded-full px-2 py-0.5 bg-green-100 text-green-800 shrink-0">Returned</span>
+                    </a>
+                    @if ($this->isOwner && ! $mail->is_failed)
+                        <button type="button" wire:click="togglePin({{ $mail->id }})"
+                                title="{{ $mail->pinned_at ? 'Unpin from profile' : 'Pin to profile' }}"
+                                aria-label="{{ $mail->pinned_at ? 'Unpin' : 'Pin' }} {{ $mailPlayer?->name }} return"
+                                class="shrink-0 rounded-full p-1.5 {{ $mail->pinned_at ? 'text-[#D93C3F]' : 'text-gray-300 hover:text-gray-500' }}">
+                            @if ($mail->pinned_at)
+                                <x-heroicon-s-bookmark class="size-4" />
+                            @else
+                                <x-heroicon-o-bookmark class="size-4" />
+                            @endif
+                        </button>
                     @endif
-                </a>
+                </div>
             @empty
-                <p class="text-gray-400 text-sm text-center py-8">No returns logged yet.</p>
+                <p class="text-gray-400 text-sm text-center py-8">{{ $returnsSearch !== '' ? 'No returns match that search.' : 'No returns logged yet.' }}</p>
             @endforelse
             {{ $this->returnedMail->links() }}
         </div>
@@ -189,54 +266,26 @@
                     ['label' => 'Ready to Mail', 'value' => $summary['ready_to_mail']],
                     ['label' => 'Completion', 'value' => $summary['completion'] . '%'],
                 ] as $stat)
-                    <div class="bg-white border border-gray-200 rounded-xl p-4">
+                    <div class="bg-white border border-gray-100 rounded-2xl p-4">
                         <p class="text-2xl font-black tabular-nums text-gray-900">{{ $stat['value'] }}</p>
                         <p class="text-[10px] font-bold uppercase tracking-widest text-gray-400 mt-1">{{ $stat['label'] }}</p>
                     </div>
                 @endforeach
             </div>
 
-            {{-- Featured showcase shelf --}}
-            @if ($this->featuredCards->isNotEmpty())
-                <div>
-                    <h2 class="text-sm uppercase tracking-widest text-gray-500 font-medium mb-3">Featured Showcase</h2>
-                    <div class="flex gap-4 overflow-x-auto pb-2">
-                        @foreach ($this->featuredCards as $featured)
-                            <div wire:key="featured-{{ $featured->id }}" x-data="{ flipped: false }" class="shrink-0 w-36">
-                                <button type="button" @click="flipped = ! flipped"
-                                        class="block w-full aspect-[5/7] rounded-lg overflow-hidden bg-gray-100 ring-2 ring-amber-300 shadow-sm"
-                                        aria-label="Flip {{ $featured->displayName() }} card">
-                                    @if ($featured->frontImageUrl())
-                                        <img x-show="! flipped || {{ $featured->backImageUrl() ? 'false' : 'true' }}" src="{{ $featured->frontImageUrl() }}" alt="{{ $featured->displayName() }} front" class="w-full h-full object-cover" />
-                                    @endif
-                                    @if ($featured->backImageUrl())
-                                        <img x-show="flipped" x-cloak src="{{ $featured->backImageUrl() }}" alt="{{ $featured->displayName() }} back" class="w-full h-full object-cover" />
-                                    @endif
-                                    @unless ($featured->frontImageUrl())
-                                        <span class="flex h-full items-center justify-center text-xs text-gray-400 p-2 text-center">{{ $featured->displayName() }}</span>
-                                    @endunless
-                                </button>
-                                <p class="text-xs font-semibold truncate mt-1.5">{{ $featured->displayName() }}</p>
-                                <p class="text-xs text-gray-400 truncate">{{ $featured->setLabel() }}</p>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-            @endif
-
             {{-- Duplicate trade bait --}}
             @if ($this->unlistedDuplicates->isNotEmpty())
-                <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="bg-white border border-gray-100 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
                     <div class="min-w-0">
-                        <p class="text-sm font-semibold text-blue-900">
+                        <p class="text-sm font-semibold text-gray-900">
                             You have {{ $this->unlistedDuplicates->count() }} duplicate {{ Str::plural('card', $this->unlistedDuplicates->count()) }}
                         </p>
-                        <p class="text-xs text-blue-700 truncate">
+                        <p class="text-xs text-gray-500 truncate">
                             {{ $this->unlistedDuplicates->take(3)->map(fn ($card) => $card->displayName() . ($card->card_number ? ' #' . $card->card_number : ''))->join(', ') }}@if ($this->unlistedDuplicates->count() > 3) and more @endif.
                             We'll keep your best copy of each.
                         </p>
                     </div>
-                    <button type="button" wire:click="listDuplicatesForTrade" class="px-3 py-1.5 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 shrink-0">
+                    <button type="button" wire:click="listDuplicatesForTrade" class="px-3 py-1.5 text-sm font-semibold text-white rounded-lg shrink-0" style="background-color:#D93C3F;">
                         List extras for trade
                     </button>
                 </div>
@@ -314,30 +363,23 @@
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0">
                                     @if ($card->is_for_sale_or_trade)
-                                        <span class="text-[10px] font-semibold rounded-full px-2 py-0.5 bg-blue-100 text-blue-800">
+                                        <span class="text-[10px] font-medium rounded-full px-2 py-0.5 bg-gray-50 text-gray-700 border border-gray-200">
                                             {{ $card->asking_price ? '$' . number_format((float) $card->asking_price, 2) : 'For Trade' }}
                                         </span>
                                     @endif
                                     @if ($this->isOwner)
                                         <button type="button" wire:click="advanceCardStatus({{ $card->id }})"
                                                 title="Advance status"
-                                                class="text-[10px] font-semibold rounded-full px-2 py-0.5 {{ $card->ttm_status->badgeClasses() }}">
+                                                class="text-[10px] font-medium rounded-full px-2 py-0.5 {{ $card->ttm_status->badgeClasses() }}">
                                             {{ $card->ttm_status->label() }}
                                         </button>
                                         <button type="button" wire:click="mountAction('listForSale', { card: {{ $card->id }} })"
                                                 title="{{ $card->is_for_sale_or_trade ? 'Edit sale/trade listing' : 'List for sale/trade' }}"
-                                                class="{{ $card->is_for_sale_or_trade ? 'text-blue-600' : 'text-gray-400 hover:text-blue-600' }}">
+                                                class="{{ $card->is_for_sale_or_trade ? 'text-[#D93C3F]' : 'text-gray-400 hover:text-gray-600' }}">
                                             <x-heroicon-o-currency-dollar class="size-4" />
                                         </button>
-                                        @if ($card->ttm_status === \App\Enums\TtmStatus::Signed)
-                                            <button type="button" wire:click="toggleFeatured({{ $card->id }})"
-                                                    title="{{ $card->is_featured ? 'Unpin from showcase' : 'Pin to showcase' }}"
-                                                    class="{{ $card->is_featured ? 'text-amber-500' : 'text-gray-400 hover:text-amber-500' }}">
-                                                <x-heroicon-s-star class="size-4" />
-                                            </button>
-                                        @endif
                                     @else
-                                        <span class="text-[10px] font-semibold rounded-full px-2 py-0.5 {{ $card->ttm_status->badgeClasses() }}">{{ $card->ttm_status->label() }}</span>
+                                        <span class="text-[10px] font-medium rounded-full px-2 py-0.5 {{ $card->ttm_status->badgeClasses() }}">{{ $card->ttm_status->label() }}</span>
                                     @endif
                                 </div>
                             </div>

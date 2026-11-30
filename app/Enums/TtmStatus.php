@@ -25,10 +25,10 @@ enum TtmStatus: string
     public function badgeClasses(): string
     {
         return match ($this) {
-            self::Unsigned => 'bg-slate-100 text-slate-700',
-            self::Sent => 'bg-amber-100 text-amber-800',
-            self::Signed => 'bg-green-100 text-green-800',
-            self::Rts => 'bg-red-100 text-red-700',
+            self::Unsigned => 'bg-gray-50 text-gray-600 border border-gray-200',
+            self::Sent => 'bg-amber-50 text-amber-700 border border-amber-200',
+            self::Signed => 'bg-green-50 text-green-700 border border-green-200',
+            self::Rts => 'bg-red-50 text-red-600 border border-red-200',
         };
     }
 }

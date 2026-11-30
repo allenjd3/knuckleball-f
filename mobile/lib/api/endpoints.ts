@@ -113,6 +113,9 @@ export const trends = {
 };
 
 export const profile = {
-  mail: (status: 'sent' | 'returned', page = 1) => request<Paginated<PostalMail>>('/me/mail', { query: { status, page } }),
+  mail: (status: 'sent' | 'returned' | 'pinned', options: { page?: number; q?: string } = {}) =>
+    request<Paginated<PostalMail>>('/me/mail', { query: { status, page: options.page, q: options.q } }),
+  togglePin: (mailId: number) =>
+    request<{ data: { id: number; is_pinned: boolean } }>(`/me/mail/${mailId}/pin`, { method: 'POST' }).then((response) => response.data),
   stats: () => request<{ data: ProfileStats }>('/me/stats').then((response) => response.data),
 };

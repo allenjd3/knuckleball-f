@@ -7,6 +7,8 @@ use App\Filament\Imports\PostalMailImporter;
 use App\Models\CardSet;
 use App\Models\Feed;
 use App\Models\Pack;
+use App\Models\Player;
+use App\Models\PostalMail;
 use App\Models\User;
 use App\Models\UserCard;
 use App\Models\UserSnapshot;
@@ -61,6 +63,9 @@ class UserProfile extends Component implements HasActions, HasForms
     #[Url(as: 'location')]
     public string $storageFilter = '';
 
+    #[Url(as: 'q')]
+    public string $returnsSearch = '';
+
     public ?int $openSetId = null;
 
     public function mount(string $user): void
@@ -100,9 +105,13 @@ class UserProfile extends Component implements HasActions, HasForms
     #[Computed]
     public function returnedMail()
     {
+        $search = trim($this->returnsSearch);
+
         return $this->user->postalMails()
             ->with('signer.signable.media')
             ->where(fn ($query) => $query->whereNotNull('returned_date')->orWhere('is_failed', true))
+            ->when($search !== '', fn ($query) => $query->whereHas('signer', fn ($signer) => $signer
+                ->whereHasMorph('signable', [Player::class], fn ($player) => $player->where('name', 'like', "%{$search}%"))))
             ->orderByRaw('COALESCE(returned_date, updated_at) DESC')
             ->simplePaginate(20, pageName: 'returnsPage');
     }
@@ -136,16 +145,54 @@ class UserProfile extends Component implements HasActions, HasForms
             ->pluck('storage_location');
     }
 
+    /**
+     * Favorite returns the member pinned to the top of their profile.
+     */
     #[Computed]
-    public function featuredCards()
+    public function pinnedReturns()
     {
-        return $this->user->userCards()
-            ->with(['player', 'cardSet'])
-            ->where('is_featured', true)
-            ->where('ttm_status', TtmStatus::Signed->value)
-            ->latest('returned_at')
-            ->limit(8)
+        return $this->user->postalMails()
+            ->with(['signer.signable.media', 'cards.media'])
+            ->whereNotNull('pinned_at')
+            ->orderBy('pinned_at')
+            ->limit(PostalMail::MAX_PINNED)
             ->get();
+    }
+
+    #[Computed]
+    public function returnsCount(): int
+    {
+        return $this->user->postalMails()
+            ->where(fn ($query) => $query->whereNotNull('returned_date')->orWhere('is_failed', true))
+            ->count();
+    }
+
+    public function togglePin(int $mailId): void
+    {
+        abort_unless($this->isOwner, 403);
+
+        $mail = $this->user->postalMails()->findOrFail($mailId);
+
+        if ($mail->pinned_at) {
+            $mail->setPinned(false);
+        } elseif (! $mail->isSuccessfulReturn()) {
+            $this->dispatch('notify', message: 'Only successful returns can be pinned.');
+
+            return;
+        } elseif ($this->user->postalMails()->whereNotNull('pinned_at')->count() >= PostalMail::MAX_PINNED) {
+            $this->dispatch('notify', message: 'You can pin up to ' . PostalMail::MAX_PINNED . ' returns. Unpin one first.');
+
+            return;
+        } else {
+            $mail->setPinned(true);
+        }
+
+        unset($this->pinnedReturns, $this->returnedMail);
+    }
+
+    public function updatedReturnsSearch(): void
+    {
+        $this->resetPage('returnsPage');
     }
 
     /**
@@ -277,14 +324,6 @@ class UserProfile extends Component implements HasActions, HasForms
 
                 $this->refreshCollection();
             });
-    }
-
-    public function toggleFeatured(int $cardId): void
-    {
-        $card = $this->ownedCard($cardId);
-        $card->update(['is_featured' => ! $card->is_featured]);
-
-        $this->refreshCollection();
     }
 
     public function render()
@@ -572,6 +611,6 @@ class UserProfile extends Component implements HasActions, HasForms
 
     private function refreshCollection(): void
     {
-        unset($this->collectionCards, $this->featuredCards, $this->collectionSummary, $this->trackedSets);
+        unset($this->collectionCards, $this->collectionSummary, $this->trackedSets);
     }
 }

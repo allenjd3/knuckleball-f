@@ -20,6 +20,8 @@ class PostalMail extends Model
 {
     use HasFactory;
 
+    public const int MAX_PINNED = 6;
+
     protected $guarded = [];
 
     protected static function booted()
@@ -55,6 +57,38 @@ class PostalMail extends Model
     public function player(): BelongsTo
     {
         return $this->signer->signable();
+    }
+
+    public function isSuccessfulReturn(): bool
+    {
+        return $this->returned_date !== null && ! $this->is_failed;
+    }
+
+    /**
+     * Pin or unpin this return on the owner's profile showcase. Writes the
+     * column directly so feed and return-card hooks don't fire.
+     */
+    public function setPinned(bool $pinned): void
+    {
+        $this->pinned_at = $pinned ? now() : null;
+        static::query()->whereKey($this->id)->update(['pinned_at' => $this->pinned_at]);
+    }
+
+    /**
+     * The best photo for showing off this return: a photo of a returned
+     * card if the member added one, otherwise the player's photo.
+     */
+    public function showcasePhotoPath(): ?string
+    {
+        $cardPhoto = $this->cards->flatMap(fn (Card $card) => $card->media)->first()?->url;
+
+        if ($cardPhoto) {
+            return $cardPhoto;
+        }
+
+        $player = $this->signer?->signable;
+
+        return $player instanceof Player ? $player->media?->url : null;
     }
 
     public function playerId(): ?int
@@ -137,6 +171,7 @@ class PostalMail extends Model
             'date_sent' => 'datetime',
             'returned_date' => 'datetime',
             'is_failed' => 'boolean',
+            'pinned_at' => 'datetime',
         ];
     }
 }

@@ -2,16 +2,17 @@ import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Pill, type PillTone } from '@/components/ui/Pill';
 import { Text, TextInput } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
 import type { Offer, OfferAction } from '@/lib/api/types';
 
-const STATUS_COLORS: Record<Offer['status'], { background: string; text: string; label: string }> = {
-  pending: { background: '#FEF3C7', text: '#92400E', label: 'Pending' },
-  accepted: { background: '#DBEAFE', text: '#1E40AF', label: 'Accepted' },
-  declined: { background: '#F3F4F6', text: '#4B5563', label: 'Declined' },
-  withdrawn: { background: '#F3F4F6', text: '#4B5563', label: 'Withdrawn' },
-  completed: { background: '#DCFCE7', text: '#166534', label: 'Completed' },
+const STATUS: Record<Offer['status'], { label: string; tone: PillTone }> = {
+  pending: { label: 'Pending', tone: 'amber' },
+  accepted: { label: 'Accepted', tone: 'neutral' },
+  declined: { label: 'Declined', tone: 'neutral' },
+  withdrawn: { label: 'Withdrawn', tone: 'neutral' },
+  completed: { label: 'Completed', tone: 'green' },
 };
 
 export function OfferCard({
@@ -25,7 +26,7 @@ export function OfferCard({
   onRespond: (offer: Offer, action: OfferAction) => void;
   onReview: (offer: Offer, rating: number, comment: string) => void;
 }) {
-  const status = STATUS_COLORS[offer.status];
+  const status = STATUS[offer.status];
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
 
@@ -35,7 +36,7 @@ export function OfferCard({
         <Text style={styles.kicker}>
           {offer.from_me ? 'Your' : `${offer.from?.name ?? otherName}'s`} {offer.type} offer
         </Text>
-        <Text style={[styles.status, { backgroundColor: status.background, color: status.text }]}>{status.label}</Text>
+        <Pill label={status.label} tone={status.tone} />
       </View>
       <Text style={styles.summary}>{offer.summary}</Text>
 
@@ -114,7 +115,6 @@ const styles = StyleSheet.create({
   card: { backgroundColor: Brand.surface, borderWidth: 1, borderColor: Brand.border, borderRadius: 12, padding: 14, marginVertical: 6 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   kicker: { fontSize: 11, fontWeight: '600', color: Brand.muted, letterSpacing: 1.2, textTransform: 'uppercase' },
-  status: { fontSize: 11, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
   summary: { fontSize: 17, fontWeight: '700', color: Brand.ink, marginTop: 4 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   hint: { fontSize: 12, color: Brand.muted, width: '100%' },

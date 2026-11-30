@@ -26,6 +26,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('auth/push-token', [AuthController::class, 'pushToken'])->name('auth.push-token');
         Route::get('me', [AuthController::class, 'me'])->name('me');
         Route::get('me/mail', [ProfileController::class, 'mail'])->name('me.mail');
+        Route::post('me/mail/{mail}/pin', [ProfileController::class, 'togglePin'])->name('me.mail.pin');
         Route::get('me/stats', [ProfileController::class, 'stats'])->name('me.stats');
 
         Route::post('cards/scan', CardScanController::class)->middleware('throttle:60,1')->name('cards.scan');
