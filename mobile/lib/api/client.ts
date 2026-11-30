@@ -1,6 +1,16 @@
-import { API_V1 } from '@/lib/config';
+import { API_URL, API_V1 } from '@/lib/config';
+
+const REQUEST_TIMEOUT_MS = 20000;
 
 type Json = Record<string, unknown> | unknown[];
+
+/** The server couldn't be reached at all (offline, wrong address, timed out). */
+export class NetworkError extends Error {
+  constructor(public readonly serverUrl: string) {
+    super(`Couldn't reach Knuckleball at ${serverUrl}. Check your connection and try again.`);
+    this.name = 'NetworkError';
+  }
+}
 
 export class ApiError extends Error {
   constructor(
@@ -69,7 +79,18 @@ export async function request<T>(path: string, { method = 'GET', query, body, si
     payload = JSON.stringify(body);
   }
 
-  const response = await fetch(buildUrl(path, query), { method, headers, body: payload, signal });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  signal?.addEventListener('abort', () => controller.abort());
+
+  let response: Response;
+  try {
+    response = await fetch(buildUrl(path, query), { method, headers, body: payload, signal: controller.signal });
+  } catch {
+    throw new NetworkError(API_URL);
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (response.status === 204) {
     return undefined as T;

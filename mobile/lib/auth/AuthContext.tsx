@@ -14,6 +14,7 @@ interface AuthState {
   status: 'loading' | 'signedOut' | 'signedIn';
   user: UserProfile | null;
   signIn: (email: string, password: string, twoFactorCode?: string) => Promise<void>;
+  signUp: (name: string, email: string, password: string, passwordConfirmation: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<UserProfile | null>;
 }
@@ -87,6 +88,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [onSignedIn],
   );
 
+  const signUp = useCallback(
+    async (name: string, email: string, password: string, passwordConfirmation: string) => {
+      const { token, user: profile } = await api.auth.register({
+        name,
+        email,
+        password,
+        password_confirmation: passwordConfirmation,
+        device_name: `${Platform.OS} · Knuckleball app`,
+      });
+      setAuthToken(token);
+      await writeToken(token);
+      await onSignedIn(profile);
+    },
+    [onSignedIn],
+  );
+
   const signOut = useCallback(async () => {
     try {
       await api.auth.registerPushToken(null);
@@ -107,7 +124,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ status, user, signIn, signOut, refreshUser }), [status, user, signIn, signOut, refreshUser]);
+  const value = useMemo(
+    () => ({ status, user, signIn, signUp, signOut, refreshUser }),
+    [status, user, signIn, signUp, signOut, refreshUser],
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

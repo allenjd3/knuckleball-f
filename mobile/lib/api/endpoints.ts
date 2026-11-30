@@ -32,6 +32,8 @@ export const auth = {
       method: 'POST',
       body: { email, password, device_name: deviceName, two_factor_code: twoFactorCode ?? null },
     }),
+  register: (input: { name: string; email: string; password: string; password_confirmation: string; device_name: string }) =>
+    request<LoginResponse>('/auth/register', { method: 'POST', body: input }),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
   me: () => request<{ data: UserProfile }>('/me').then((response) => response.data),
   registerPushToken: (token: string | null) =>

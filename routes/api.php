@@ -18,6 +18,7 @@ Route::get('user', function (Request $request) {
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:6,1')->name('auth.login');
+    Route::post('auth/register', [AuthController::class, 'register'])->middleware('throttle:5,60')->name('auth.register');
     Route::post('webhooks/entitlements', EntitlementWebhookController::class)->name('webhooks.entitlements');
     Route::get('trends/recent-returns', [TrendsController::class, 'recentReturns'])->name('trends.recent-returns');
 

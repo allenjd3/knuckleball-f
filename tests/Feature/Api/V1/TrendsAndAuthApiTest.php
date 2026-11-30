@@ -3,6 +3,7 @@
 use App\Models\Player;
 use App\Models\PostalMail;
 use App\Models\User;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
 
 test('most likely returns is a pro feature', function () {
@@ -110,4 +111,44 @@ test('the api pins returns, searches them and lists pinned returns', function ()
         ->assertJsonCount(1, 'data')->assertJsonPath('data.0.is_pinned', true);
     $this->getJson(route('api.v1.me.mail', ['status' => 'pinned']))->assertJsonCount(1, 'data');
     $this->getJson(route('api.v1.me.stats'))->assertJsonCount(1, 'data.pinned_returns');
+});
+
+test('people can create an account from the app and are signed in', function () {
+    $response = $this->postJson(route('api.v1.auth.register'), [
+        'name' => 'New Collector',
+        'email' => 'new@example.com',
+        'password' => 'a-strong-passphrase-123',
+        'password_confirmation' => 'a-strong-passphrase-123',
+        'device_name' => 'iPhone',
+    ])->assertCreated()
+        ->assertJsonPath('user.name', 'New Collector')
+        ->assertJsonPath('user.is_pro', false);
+
+    $user = User::where('email', 'new@example.com')->sole();
+    expect($user->isPublished())->toBeTrue()
+        ->and(Hash::check('a-strong-passphrase-123', $user->password))->toBeTrue();
+
+    $this->withToken($response->json('token'))->getJson(route('api.v1.me'))->assertJsonPath('data.email', 'new@example.com');
+});
+
+test('app sign-up validates like the website', function () {
+    User::factory()->create(['email' => 'taken@example.com']);
+
+    $this->postJson(route('api.v1.auth.register'), [
+        'name' => '',
+        'email' => 'taken@example.com',
+        'password' => 'one-password-123',
+        'password_confirmation' => 'different-password-123',
+        'device_name' => 'iPhone',
+    ])->assertJsonValidationErrors(['name', 'email', 'password'])
+        ->assertJsonPath('errors.email.0', 'That email already has a Knuckleball account. Try signing in instead.');
+});
+
+test('app sign-up is rate limited', function () {
+    foreach (range(1, 5) as $i) {
+        $this->postJson(route('api.v1.auth.register'), ['name' => "User {$i}", 'email' => "user{$i}@example.com", 'password' => 'a-strong-passphrase-123', 'password_confirmation' => 'a-strong-passphrase-123', 'device_name' => 'iPhone'])->assertCreated();
+    }
+
+    $this->postJson(route('api.v1.auth.register'), ['name' => 'Sixth', 'email' => 'six@example.com', 'password' => 'a-strong-passphrase-123', 'password_confirmation' => 'a-strong-passphrase-123', 'device_name' => 'iPhone'])
+        ->assertTooManyRequests();
 });

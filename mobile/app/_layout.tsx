@@ -76,6 +76,7 @@ function RootLayoutNav() {
         </Stack.Protected>
         <Stack.Protected guard={status !== 'signedIn'}>
           <Stack.Screen name="login" options={{ headerShown: false }} />
+          <Stack.Screen name="register" options={{ headerShown: false }} />
         </Stack.Protected>
       </Stack>
     </ThemeProvider>

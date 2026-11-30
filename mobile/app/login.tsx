@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Link } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as WebBrowser from 'expo-web-browser';
 
 import { Text, TextInput } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
 import { Fonts } from '@/constants/Fonts';
-import { ApiError } from '@/lib/api';
+import { ApiError, NetworkError } from '@/lib/api';
+import { API_URL } from '@/lib/config';
 import { useAuth } from '@/lib/auth/AuthContext';
 
 export default function LoginScreen() {
@@ -29,8 +32,10 @@ export default function LoginScreen() {
         setError('Enter the code from your authenticator app.');
       } else if (caught instanceof ApiError) {
         setError(Object.values(caught.validationErrors)[0]?.[0] ?? caught.message);
+      } else if (caught instanceof NetworkError) {
+        setError(caught.message);
       } else {
-        setError('Could not reach Knuckleball. Check your connection and try again.');
+        setError('Something went wrong. Please try again.');
       }
     } finally {
       setSubmitting(false);
@@ -86,7 +91,18 @@ export default function LoginScreen() {
             {submitting ? <ActivityIndicator color={Brand.red} /> : <Text style={styles.buttonText}>Sign in</Text>}
           </Pressable>
         </View>
+        <View style={styles.links}>
+          <Link href="/register" asChild>
+            <Pressable accessibilityRole="link">
+              <Text style={styles.linkText}>New here? Create an account</Text>
+            </Pressable>
+          </Link>
+          <Pressable accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(`${API_URL}/forgot-password`)}>
+            <Text style={styles.linkTextMuted}>Forgot password?</Text>
+          </Pressable>
+        </View>
         <Text style={styles.footnote}>Use the same account as knuckleball.app.</Text>
+        {__DEV__ && <Text style={styles.devServer}>Server: {API_URL}</Text>}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -112,5 +128,9 @@ const styles = StyleSheet.create({
   button: { backgroundColor: '#fff', borderRadius: 10, paddingVertical: 14, alignItems: 'center' },
   buttonDisabled: { opacity: 0.8 },
   buttonText: { color: Brand.red, fontWeight: '700', fontSize: 16 },
-  footnote: { fontSize: 12, color: 'rgba(255,255,255,0.8)', textAlign: 'center', marginTop: 24 },
+  footnote: { fontSize: 12, color: 'rgba(255,255,255,0.8)', textAlign: 'center', marginTop: 16 },
+  links: { alignItems: 'center', gap: 12, marginTop: 20 },
+  linkText: { color: '#fff', fontWeight: '700', fontSize: 15, textDecorationLine: 'underline' },
+  linkTextMuted: { color: 'rgba(255,255,255,0.85)', fontSize: 14 },
+  devServer: { fontSize: 11, color: 'rgba(255,255,255,0.65)', textAlign: 'center', marginTop: 8 },
 });
