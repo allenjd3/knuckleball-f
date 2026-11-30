@@ -46,7 +46,7 @@ export default function CollectionScreen() {
     [cardFilter, location],
   );
 
-  const { cards, locations, loading, load, advance, toggleForSale, unlist, saveListing, listingCard, editListing, closeListing } = useCollection(filters);
+  const { cards, locations, loading, load, changeStatus, toggleForSale, unlist, saveListing, listingCard, editListing, closeListing } = useCollection(filters);
 
   const [sets, setSets] = useState<TrackedSet[]>([]);
   const [spareCount, setSpareCount] = useState(0);
@@ -138,7 +138,7 @@ export default function CollectionScreen() {
               )}
             </View>
           }
-          renderItem={({ item }) => <CollectionCardRow card={item} onAdvance={advance} onToggleForSale={toggleForSale} onEditListing={editListing} />}
+          renderItem={({ item }) => <CollectionCardRow card={item} onChangeStatus={changeStatus} onToggleForSale={toggleForSale} onEditListing={editListing} />}
           ListEmptyComponent={!loading ? <EmptyState title="No cards here yet." message="Scan cards on the Scan tab to build your collection." /> : undefined}
         />
       )}

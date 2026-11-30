@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 
 import { api, ApiError } from '@/lib/api';
-import type { ScanResult } from '@/lib/api/types';
+import type { ScanResult, TtmStatus } from '@/lib/api/types';
 import { HOT_SIGNER_SCORE } from '@/lib/config';
 
 export type ScanItemStatus = 'queued' | 'uploading' | 'done' | 'error';
@@ -14,6 +15,7 @@ export interface ScanItem {
   status: ScanItemStatus;
   storageLocation: string | null;
   autoAddToSet: boolean;
+  isSigned: boolean;
   result?: ScanResult;
   error?: string;
   upgradeRequired?: boolean;
@@ -62,7 +64,7 @@ export function useScanQueue(onRemainingScans?: (remaining: number | null) => vo
       update(item.id, { status: 'uploading', error: undefined });
       try {
         const uri = await prepareCardImage(item.localUri);
-        const result = await api.cards.scan({ uri, storageLocation: item.storageLocation, autoAddToSet: item.autoAddToSet });
+        const result = await api.cards.scan({ uri, storageLocation: item.storageLocation, autoAddToSet: item.autoAddToSet, isSigned: item.isSigned });
         update(item.id, { status: 'done', result });
         onRemainingScans?.(result.remaining_free_scans);
         celebrate(result).catch(() => undefined);
@@ -95,13 +97,14 @@ export function useScanQueue(onRemainingScans?: (remaining: number | null) => vo
       });
   }, [items, process]);
 
-  const enqueue = useCallback((localUri: string, storageLocation: string | null, autoAddToSet: boolean) => {
+  const enqueue = useCallback((localUri: string, storageLocation: string | null, autoAddToSet: boolean, isSigned: boolean) => {
     const item: ScanItem = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       localUri,
       status: 'queued',
       storageLocation,
       autoAddToSet,
+      isSigned,
       capturedAt: Date.now(),
     };
     setItems((current) => [item, ...current]);
@@ -115,6 +118,40 @@ export function useScanQueue(onRemainingScans?: (remaining: number | null) => vo
     [update],
   );
 
+  /** Correct a scanned card's status from the feed, e.g. it was already signed. */
+  const changeStatus = useCallback(async (item: ScanItem, status: TtmStatus) => {
+    if (!item.result) return;
+    try {
+      const card = await api.collection.update(item.result.card.id, { ttm_status: status });
+      setItems((current) => current.map((entry) => (entry.id === item.id && entry.result ? { ...entry, result: { ...entry.result, card } } : entry)));
+    } catch (error) {
+      Alert.alert('Update failed', error instanceof Error ? error.message : undefined);
+    }
+  }, []);
+
+  const itemsRef = useRef(items);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
+  /** Pick up edits and deletions made on the card screen. */
+  const refreshCards = useCallback(async () => {
+    const finished = itemsRef.current.filter((item) => item.result).slice(0, 10);
+    await Promise.all(
+      finished.map(async (item) => {
+        if (!item.result) return;
+        try {
+          const card = await api.collection.show(item.result.card.id);
+          setItems((current) => current.map((entry) => (entry.id === item.id && entry.result ? { ...entry, result: { ...entry.result, card } } : entry)));
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 404) {
+            setItems((current) => current.filter((entry) => entry.id !== item.id));
+          }
+        }
+      }),
+    );
+  }, []);
+
   const clearFinished = useCallback(() => {
     setItems((current) => current.filter((item) => item.status !== 'done'));
   }, []);
@@ -125,5 +162,5 @@ export function useScanQueue(onRemainingScans?: (remaining: number | null) => vo
     failed: items.filter((item) => item.status === 'error').length,
   };
 
-  return { items, stats, enqueue, retry, clearFinished };
+  return { items, stats, enqueue, retry, changeStatus, refreshCards, clearFinished };
 }

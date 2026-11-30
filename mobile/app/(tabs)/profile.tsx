@@ -340,7 +340,7 @@ function StatsPanel() {
 }
 
 function CollectionPanel() {
-  const { cards, loading, load, advance, toggleForSale, unlist, saveListing, listingCard, editListing, closeListing } = useCollection(NO_FILTERS);
+  const { cards, loading, load, changeStatus, toggleForSale, unlist, saveListing, listingCard, editListing, closeListing } = useCollection(NO_FILTERS);
   const [sets, setSets] = useState<TrackedSet[]>([]);
 
   useFocusEffect(
@@ -370,7 +370,7 @@ function CollectionPanel() {
             <Text style={[styles.sectionTitle, { marginTop: 18 }]}>All Cards</Text>
           </View>
         }
-        renderItem={({ item }) => <CollectionCardRow card={item} onAdvance={advance} onToggleForSale={toggleForSale} onEditListing={editListing} />}
+        renderItem={({ item }) => <CollectionCardRow card={item} onChangeStatus={changeStatus} onToggleForSale={toggleForSale} onEditListing={editListing} />}
         ListEmptyComponent={!loading ? <EmptyState title="No cards yet." /> : undefined}
       />
       <ListingSheet card={listingCard} onSave={saveListing} onUnlist={unlist} onClose={closeListing} />

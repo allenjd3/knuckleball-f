@@ -22,13 +22,19 @@ class CardSet extends Model
     use HasFactory;
     use HasSlug;
 
+    public const array SPORTS = [
+        'baseball', 'basketball', 'football', 'hockey', 'soccer', 'wrestling', 'golf', 'tennis', 'racing', 'boxing', 'mma',
+    ];
+
     protected $table = 'sets';
 
     protected $guarded = [];
 
-    public static function normalizedExternalId(?int $year, ?string $brand, string $name): string
+    public static function normalizedExternalId(?int $year, ?string $brand, string $name, ?string $sport = null): string
     {
-        return 'kb:' . str(implode(' ', array_filter([$year, $brand, $name])))->slug();
+        $slug = str(implode(' ', array_filter([$year, $brand, $name])))->slug();
+
+        return 'kb:' . $slug . ($sport ? ':' . str($sport)->slug() : '');
     }
 
     public function user(): BelongsTo
@@ -115,8 +121,8 @@ class CardSet extends Model
     }
 
     /**
-     * e.g. "1989 Donruss Baseball" or "2023 Topps Chrome" (the brand isn't
-     * repeated when the set name already starts with it).
+     * e.g. "1995 Fleer Basketball" (the brand and sport aren't repeated when
+     * the set name already has them).
      */
     public function displayName(): string
     {
@@ -126,7 +132,22 @@ class CardSet extends Model
             $brand = null;
         }
 
-        return trim(implode(' ', array_filter([$this->year, $brand, $this->name])));
+        $sport = $this->isCatalogSet() ? $this->sportLabel() : null;
+
+        if ($sport && str_contains(mb_strtolower((string) $this->name), mb_strtolower($sport))) {
+            $sport = null;
+        }
+
+        return trim(implode(' ', array_filter([$this->year, $brand, $this->name, $sport])));
+    }
+
+    public function sportLabel(): ?string
+    {
+        return match ($this->sport) {
+            null, '' => null,
+            'mma' => 'MMA',
+            default => mb_convert_case($this->sport, MB_CASE_TITLE),
+        };
     }
 
     public function path(): string

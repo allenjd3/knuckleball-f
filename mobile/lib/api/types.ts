@@ -51,7 +51,8 @@ export interface CardSet {
   display_name: string;
   year: number | null;
   brand: string | null;
-  sport: string;
+  sport: string | null;
+  sport_label: string | null;
   total_cards: number | null;
   external_set_id: string | null;
   allow_public_contributions: boolean;
@@ -143,8 +144,18 @@ export interface CollectionFilters {
 export type UserCardUpdate = Partial<
   Pick<
     UserCard,
-    'ttm_status' | 'storage_location' | 'is_featured' | 'is_for_sale_or_trade' | 'trade_sale_note' | 'asking_price' | 'card_number' | 'parallel'
-  >
+    | 'ttm_status'
+    | 'storage_location'
+    | 'is_featured'
+    | 'is_for_sale_or_trade'
+    | 'trade_sale_note'
+    | 'asking_price'
+    | 'card_number'
+    | 'parallel'
+    | 'player_name'
+    | 'estimated_raw_value'
+    | 'last_sold_graded_value'
+  > & { set_name: string | null; year: number | null; brand: string | null; sport: string | null }
 >;
 
 export interface TtmConfidence {

@@ -11,6 +11,7 @@ use App\Http\Requests\Api\V1\UpdateUserCardRequest;
 use App\Http\Resources\V1\UserCardResource;
 use App\Models\CardSet;
 use App\Models\Player;
+use App\Models\User;
 use App\Models\UserCard;
 use App\Models\UserTrackedSet;
 use App\Services\CardCatalogMatcher;
@@ -138,13 +139,15 @@ class CollectionController extends Controller
         return UserCardResource::make($card->load(['player.media', 'cardSet']));
     }
 
-    public function update(UpdateUserCardRequest $request, UserCard $card): UserCardResource
+    public function update(UpdateUserCardRequest $request, UserCard $card, CardCatalogMatcher $matcher): UserCardResource
     {
         if ($request->filled('card_set_id')) {
             Gate::authorize('view', CardSet::findOrFail($request->integer('card_set_id')));
         }
 
-        $data = collect($request->validated())->except(['ttm_status', 'front_image', 'back_image'])->all();
+        $data = collect($request->validated())->except([
+            'ttm_status', 'front_image', 'back_image', 'player_name', 'set_name', 'year', 'brand', 'sport',
+        ])->all();
 
         foreach (['front_image' => 'front_image_path', 'back_image' => 'back_image_path'] as $input => $column) {
             if ($request->hasFile($input)) {
@@ -152,11 +155,32 @@ class CollectionController extends Controller
             }
         }
 
-        $card->update($data);
-
-        if ($request->filled('ttm_status')) {
-            $card->transitionTo(TtmStatus::from($request->input('ttm_status')));
+        if (array_key_exists('parallel', $data)) {
+            $data['parallel'] = $data['parallel'] ?: 'Base';
         }
+
+        DB::transaction(function () use ($request, $card, $matcher, $data) {
+            $card->fill([...$data, ...$this->correctedIdentity($request, $card, $matcher)]);
+
+            if ($card->isDirty(['player_name_raw', 'card_set_id', 'card_number', 'parallel'])) {
+                foreach (['estimated_raw_value', 'last_sold_graded_value'] as $value) {
+                    if (! $request->has($value)) {
+                        $card->{$value} = null;
+                    }
+                }
+            }
+
+            $isInNewSlot = $card->isDirty(['card_set_id', 'card_number', 'parallel']);
+            $card->save();
+
+            if ($isInNewSlot) {
+                $this->fileIntoSet($card->load(['player', 'cardSet']), $request->user(), $matcher);
+            }
+
+            if ($request->filled('ttm_status')) {
+                $card->transitionTo(TtmStatus::from($request->input('ttm_status')));
+            }
+        });
 
         return UserCardResource::make($card->fresh()->load(['player.media', 'cardSet']));
     }
@@ -188,6 +212,56 @@ class CollectionController extends Controller
     public function export(Request $request, CollectionCsvExporter $exporter): StreamedResponse
     {
         return $exporter->download($request->user());
+    }
+
+    /**
+     * The player and set a member typed, matched to the catalog. Corrections
+     * move this card to another set; they never rewrite the shared one.
+     *
+     * @return array<string, int|string|null>
+     */
+    private function correctedIdentity(UpdateUserCardRequest $request, UserCard $card, CardCatalogMatcher $matcher): array
+    {
+        $identity = [];
+
+        if ($request->has('player_name')) {
+            $identity['player_name_raw'] = $request->input('player_name');
+            $identity['player_id'] = $matcher->matchPlayer($request->input('player_name'))?->id;
+        }
+
+        if ($request->hasAny(['set_name', 'year', 'brand', 'sport'])) {
+            $set = $card->cardSet;
+            $year = $request->has('year') ? $request->input('year') : $set?->year;
+
+            $identity['card_set_id'] = $matcher->resolveSet(new RecognizedCard(
+                playerName: $request->input('player_name', $card->player_name_raw),
+                year: $year !== null ? (int) $year : null,
+                brand: $request->has('brand') ? $request->input('brand') : $set?->manufacturer,
+                setName: $request->has('set_name') ? $request->input('set_name') : $set?->name,
+                provider: 'manual',
+                sport: $request->has('sport') ? $request->input('sport') : $set?->sport,
+            ), $request->user())?->id;
+        }
+
+        return $identity;
+    }
+
+    private function fileIntoSet(UserCard $card, User $user, CardCatalogMatcher $matcher): void
+    {
+        $set = $card->cardSet;
+
+        if (! $set) {
+            return;
+        }
+
+        if (filled($card->card_number) && $user->can('contribute', $set)) {
+            $matcher->ensureChecklistSlot($set, $card->card_number, $card->parallel ?? 'Base', $card->player, $card->player_name_raw, $user);
+        }
+
+        UserTrackedSet::firstOrCreate(
+            ['user_id' => $user->id, 'card_set_id' => $set->id],
+            ['goal_type' => SetGoalType::SignedTtm],
+        );
     }
 
     private function storeImage(?UploadedFile $file, int $userId): ?string

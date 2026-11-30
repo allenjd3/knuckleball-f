@@ -47,7 +47,7 @@ class XimilarRecognitionDriver implements CardRecognitionDriver
 
         return new RecognizedCard(
             playerName: $match['name'],
-            year: is_numeric(data_get($match, 'year')) ? (int) $match['year'] : null,
+            year: RecognizedCard::parseYear(data_get($match, 'year')),
             brand: data_get($match, 'company'),
             setName: data_get($match, 'set_name'),
             externalSetId: null,

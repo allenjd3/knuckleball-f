@@ -1,9 +1,8 @@
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
-import { nextStatus } from '@/components/collection/CollectionCardRow';
 import { api, ApiError } from '@/lib/api';
-import type { CollectionFilters, Pack, UserCard } from '@/lib/api/types';
+import type { CollectionFilters, Pack, TtmStatus, UserCard } from '@/lib/api/types';
 
 /** Collection list state with optimistic status / for-sale updates. */
 export function useCollection(filters: CollectionFilters) {
@@ -37,7 +36,7 @@ export function useCollection(filters: CollectionFilters) {
 
   const [listingCard, setListingCard] = useState<UserCard | null>(null);
 
-  const advance = useCallback((card: UserCard) => patch(card, { ttm_status: nextStatus(card.ttm_status) }), [patch]);
+  const changeStatus = useCallback((card: UserCard, status: TtmStatus) => patch(card, { ttm_status: status }), [patch]);
 
   const unlist = useCallback(
     (card: UserCard) => patch(card, { is_for_sale_or_trade: false, asking_price: null, trade_sale_note: null }),
@@ -67,7 +66,7 @@ export function useCollection(filters: CollectionFilters) {
     locations,
     loading,
     load,
-    advance,
+    changeStatus,
     toggleForSale,
     unlist,
     saveListing,

@@ -69,6 +69,7 @@ function RootLayoutNav() {
       <Stack screenOptions={{ headerTitleStyle: { fontFamily: Fonts.display } }}>
         <Stack.Protected guard={status === 'signedIn'}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="cards/[id]" options={{ title: 'Card' }} />
           <Stack.Screen name="sets/[id]" options={{ title: 'Set Checklist' }} />
           <Stack.Screen name="packs/[id]" options={{ title: 'Pack' }} />
           <Stack.Screen name="messages/index" options={{ title: 'Messages' }} />

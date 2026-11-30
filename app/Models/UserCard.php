@@ -84,12 +84,12 @@ class UserCard extends Model
 
     public function frontImageUrl(): ?string
     {
-        return $this->front_image_path ? Storage::url($this->front_image_path) : null;
+        return $this->front_image_path ? Storage::disk(config('knuckleball.card_images.disk'))->url($this->front_image_path) : null;
     }
 
     public function backImageUrl(): ?string
     {
-        return $this->back_image_path ? Storage::url($this->back_image_path) : null;
+        return $this->back_image_path ? Storage::disk(config('knuckleball.card_images.disk'))->url($this->back_image_path) : null;
     }
 
     /**
@@ -103,8 +103,16 @@ class UserCard extends Model
             $attributes['sent_at'] = now();
         }
 
-        if (in_array($status, [TtmStatus::Signed, TtmStatus::Rts], true) && ! $this->returned_at) {
+        // A card can be signed without ever being mailed (bought or in person).
+        $cameBackInTheMail = $status === TtmStatus::Rts || ($status === TtmStatus::Signed && $this->sent_at);
+
+        if ($cameBackInTheMail && ! $this->returned_at) {
             $attributes['returned_at'] = now();
+        }
+
+        if ($status === TtmStatus::Unsigned) {
+            $attributes['sent_at'] = null;
+            $attributes['returned_at'] = null;
         }
 
         $this->update($attributes);

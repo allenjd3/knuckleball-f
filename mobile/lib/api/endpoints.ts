@@ -1,3 +1,6 @@
+import { File } from 'expo-file-system';
+import { Platform } from 'react-native';
+
 import { buildUrl, request } from './client';
 import type {
   ChatMessage,
@@ -44,14 +47,17 @@ export interface ScanUpload {
   uri: string;
   storageLocation?: string | null;
   autoAddToSet: boolean;
+  isSigned: boolean;
 }
 
 export const cards = {
-  scan: ({ uri, storageLocation, autoAddToSet }: ScanUpload, signal?: AbortSignal) => {
+  scan: async ({ uri, storageLocation, autoAddToSet, isSigned }: ScanUpload, signal?: AbortSignal) => {
     const form = new FormData();
-    // React Native's FormData accepts file descriptors in this shape.
-    form.append('image', { uri, name: 'card.jpg', type: 'image/jpeg' } as unknown as Blob);
+    // Expo's fetch rejects React Native's { uri, name, type } descriptors, so send real file contents.
+    const image = Platform.OS === 'web' ? await (await fetch(uri)).blob() : (new File(uri) as unknown as Blob);
+    form.append('image', image, 'card.jpg');
     if (storageLocation) form.append('storage_location', storageLocation);
+    form.append('is_signed', isSigned ? '1' : '0');
     form.append('auto_add_to_set', autoAddToSet ? '1' : '0');
 
     return request<ScanResult>('/cards/scan', { method: 'POST', body: form, signal });
@@ -60,6 +66,7 @@ export const cards = {
 
 export const collection = {
   list: (filters: CollectionFilters = {}) => request<CollectionPage>('/collection', { query: { ...filters } }),
+  show: (id: number) => request<{ data: UserCard }>(`/collection/${id}`).then((response) => response.data),
   update: (id: number, changes: UserCardUpdate) =>
     request<{ data: UserCard }>(`/collection/${id}`, { method: 'PATCH', body: changes }).then((response) => response.data),
   remove: (id: number) => request<void>(`/collection/${id}`, { method: 'DELETE' }),

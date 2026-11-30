@@ -1,5 +1,7 @@
+import { router } from 'expo-router';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 
+import { StatusPicker } from '@/components/collection/StatusPicker';
 import { Pill } from '@/components/ui/Pill';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { ToggleButton } from '@/components/ui/ToggleButton';
@@ -8,45 +10,40 @@ import { Brand } from '@/constants/Colors';
 import type { TtmStatus, UserCard } from '@/lib/api/types';
 import { cardTitle, money } from '@/lib/format';
 
-const NEXT_STATUS: Record<TtmStatus, TtmStatus> = {
-  unsigned: 'sent',
-  sent: 'signed',
-  signed: 'signed',
-  rts: 'sent',
-};
-
-export function nextStatus(status: TtmStatus): TtmStatus {
-  return NEXT_STATUS[status];
-}
-
 export function CollectionCardRow({
   card,
-  onAdvance,
+  onChangeStatus,
   onToggleForSale,
   onEditListing,
 }: {
   card: UserCard;
-  onAdvance?: (card: UserCard) => void;
+  onChangeStatus?: (card: UserCard, status: TtmStatus) => void;
   onToggleForSale?: (card: UserCard, value: boolean) => void;
   onEditListing?: (card: UserCard) => void;
 }) {
+  const open = () => router.push({ pathname: '/cards/[id]', params: { id: String(card.id) } });
+
   return (
     <View style={styles.row}>
-      {card.front_image_url ? (
-        <Image source={{ uri: card.front_image_url }} style={styles.thumb} />
-      ) : (
-        <View style={[styles.thumb, styles.thumbPlaceholder]} />
-      )}
+      <Pressable onPress={open} accessible={false}>
+        {card.front_image_url ? (
+          <Image source={{ uri: card.front_image_url }} style={styles.thumb} />
+        ) : (
+          <View style={[styles.thumb, styles.thumbPlaceholder]} />
+        )}
+      </Pressable>
       <View style={styles.body}>
-        <Text numberOfLines={1} style={styles.name}>
-          {card.player_name}
-        </Text>
-        <Text numberOfLines={1} style={styles.meta}>
-          {cardTitle(card)}
-        </Text>
-        <Text numberOfLines={1} style={styles.meta}>
-          {card.storage_location ? `${card.storage_location} · ` : ''}Raw {money(card.estimated_raw_value)}
-        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={`View ${card.player_name}`} onPress={open}>
+          <Text numberOfLines={1} style={styles.name}>
+            {card.player_name}
+          </Text>
+          <Text numberOfLines={1} style={styles.meta}>
+            {cardTitle(card)}
+          </Text>
+          <Text numberOfLines={1} style={styles.meta}>
+            {card.storage_location ? `${card.storage_location} · ` : ''}Raw {money(card.estimated_raw_value)}
+          </Text>
+        </Pressable>
         {card.is_for_sale_or_trade && (
           <Pressable
             accessibilityRole="button"
@@ -64,7 +61,11 @@ export function CollectionCardRow({
         )}
       </View>
       <View style={styles.actions}>
-        <StatusPill status={card.ttm_status} onPress={onAdvance && card.ttm_status !== 'signed' ? () => onAdvance(card) : undefined} />
+        {onChangeStatus ? (
+          <StatusPicker status={card.ttm_status} onChange={(status) => onChangeStatus(card, status)} />
+        ) : (
+          <StatusPill status={card.ttm_status} />
+        )}
         {onToggleForSale && (
           <ToggleButton
             label={card.is_for_sale_or_trade ? 'Listed' : 'Sale/Trade'}

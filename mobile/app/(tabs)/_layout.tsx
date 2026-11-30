@@ -9,6 +9,7 @@ import { Fonts } from '@/constants/Fonts';
 
 const TAB_BAR_HEIGHT = 80;
 const TAB_BAR_GAP = 12;
+const TAB_BAR_SIDE_GAP = 16;
 
 function TabIcon({ name, color }: { name: SymbolViewProps['name']; color: ColorValue }) {
   return <SymbolView name={name} tintColor={String(color)} size={26} weight="semibold" />;
@@ -29,8 +30,10 @@ export default function TabLayout() {
         tabBarInactiveTintColor: 'rgba(255,255,255,0.78)',
         tabBarStyle: {
           position: 'absolute',
-          left: 16,
-          right: 16,
+          // The tab bar sets start/end to 0, which would override left/right.
+          start: TAB_BAR_SIDE_GAP,
+          end: TAB_BAR_SIDE_GAP,
+          paddingHorizontal: 8,
           bottom,
           height: TAB_BAR_HEIGHT,
           paddingTop: 10,
@@ -44,8 +47,8 @@ export default function TabLayout() {
           shadowOffset: { width: 0, height: 6 },
           elevation: 10,
         },
-        tabBarLabelStyle: { fontFamily: Fonts.bodyBold, fontSize: 12, lineHeight: 18, fontWeight: '700', letterSpacing: 0.2 },
-        tabBarItemStyle: { height: TAB_BAR_HEIGHT - 22, justifyContent: 'center' },
+        tabBarLabelStyle: { fontFamily: Fonts.bodyBold, fontSize: 11, lineHeight: 18, fontWeight: '700', letterSpacing: 0 },
+        tabBarItemStyle: { height: TAB_BAR_HEIGHT - 22, justifyContent: 'center', paddingHorizontal: 0 },
         tabBarIconStyle: { marginBottom: 2 },
         sceneStyle: { paddingBottom: reservedSpace, backgroundColor: Brand.canvas },
         headerShown: useClientOnlyValue(false, true),

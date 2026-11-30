@@ -18,7 +18,18 @@ final readonly class RecognizedCard
         public ?string $rarityLabel = null,
         public ?float $confidence = null,
         public string $provider = 'unknown',
+        public ?string $externalCardId = null,
+        public ?string $externalParallelId = null,
+        public ?string $sport = null,
     ) {}
+
+    /**
+     * Season releases ("1995-96") are filed under the year they started.
+     */
+    public static function parseYear(mixed $year): ?int
+    {
+        return preg_match('/^\s*(\d{4})(?:\s*[-\/–]\s*(?:\d{2}|\d{4}))?\s*$/u', (string) $year, $matches) ? (int) $matches[1] : null;
+    }
 
     public function hasSet(): bool
     {
@@ -36,6 +47,7 @@ final readonly class RecognizedCard
             'brand' => $this->brand,
             'set_name' => $this->setName,
             'external_set_id' => $this->externalSetId,
+            'sport' => $this->sport,
             'card_number' => $this->cardNumber,
             'parallel' => $this->parallel,
             'rarity_label' => $this->rarityLabel,

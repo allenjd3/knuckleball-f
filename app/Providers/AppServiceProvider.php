@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Services\CardIntelligence\CardMarketPricingService;
 use App\Services\CardIntelligence\CardRecognitionService;
+use App\Services\CardIntelligence\Drivers\CardSightPricingDriver;
 use App\Services\CardIntelligence\Drivers\CardSightRecognitionDriver;
 use App\Services\CardIntelligence\Drivers\SportsCardsProPricingDriver;
 use App\Services\CardIntelligence\Drivers\XimilarRecognitionDriver;
@@ -37,6 +38,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->bind(CardMarketPricingService::class, fn ($app) => new CardMarketPricingService(
             match (config('knuckleball.card_intelligence.pricing_driver')) {
+                'cardsight' => $app->make(CardSightPricingDriver::class),
                 'sportscardspro' => $app->make(SportsCardsProPricingDriver::class),
                 default => null,
             }

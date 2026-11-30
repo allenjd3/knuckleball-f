@@ -4,7 +4,10 @@ namespace App\Services\CardIntelligence\Drivers;
 
 use App\Services\CardIntelligence\Contracts\CardRecognitionDriver;
 use App\Services\CardIntelligence\Data\RecognizedCard;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * CardSight AI (https://api.cardsight.ai, POST /v1/identify/card) — primary
@@ -45,6 +48,20 @@ class CardSightRecognitionDriver implements CardRecognitionDriver
             ->first();
 
         if (! $detection) {
+            Log::info('CardSight found no exact card match', [
+                'cardsight_request_id' => $response->json('requestId'),
+                'image_bytes' => strlen($imageContents),
+                'detected' => $response->json('detectedCount'),
+                'identified' => $response->json('identifiedCount'),
+                'detections' => collect($response->json('detections', []))->map(fn ($detection) => [
+                    'confidence' => data_get($detection, 'confidence'),
+                    'year' => data_get($detection, 'card.year'),
+                    'release' => data_get($detection, 'card.releaseName'),
+                    'set' => data_get($detection, 'card.setName'),
+                ])->all(),
+                'messages' => $response->json('messages', []),
+            ]);
+
             return null;
         }
 
@@ -53,7 +70,7 @@ class CardSightRecognitionDriver implements CardRecognitionDriver
 
         return new RecognizedCard(
             playerName: $card['name'],
-            year: is_numeric(data_get($card, 'year')) ? (int) $card['year'] : null,
+            year: RecognizedCard::parseYear(data_get($card, 'year')),
             brand: data_get($card, 'manufacturer'),
             setName: data_get($card, 'releaseName') ?? $setName,
             externalSetId: data_get($card, 'releaseId') ? 'cardsight:' . $card['releaseId'] : null,
@@ -62,6 +79,9 @@ class CardSightRecognitionDriver implements CardRecognitionDriver
             rarityLabel: $this->rarityLabel($card),
             confidence: self::CONFIDENCE[data_get($detection, 'confidence')] ?? null,
             provider: $this->name(),
+            sport: $this->sport(data_get($card, 'segmentId')),
+            externalCardId: data_get($card, 'id'),
+            externalParallelId: filled(data_get($card, 'parallelSuggestions.0.name')) ? data_get($card, 'parallelSuggestions.0.id') : null,
         );
     }
 
@@ -84,6 +104,34 @@ class CardSightRecognitionDriver implements CardRecognitionDriver
         }
 
         return 'Base';
+    }
+
+    /**
+     * CardSight calls sports "segments" and identifies them by id.
+     */
+    private function sport(?string $segmentId): ?string
+    {
+        if (blank($segmentId)) {
+            return null;
+        }
+
+        try {
+            $segments = Cache::remember('cardsight:segments', now()->addDays(30), fn () => Http::baseUrl(config('services.cardsight.base_url'))
+                ->withHeaders(['X-API-Key' => config('services.cardsight.key')])
+                ->timeout(5)
+                ->acceptJson()
+                ->get('/catalog/segments', ['take' => 100])
+                ->throw()
+                ->collect('segments')
+                ->mapWithKeys(fn ($segment) => [$segment['id'] => mb_strtolower($segment['name'])])
+                ->all());
+        } catch (Throwable $exception) {
+            Log::warning('CardSight segment lookup failed', ['error' => $exception->getMessage()]);
+
+            return null;
+        }
+
+        return $segments[$segmentId] ?? null;
     }
 
     /**

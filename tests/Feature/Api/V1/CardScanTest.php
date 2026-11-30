@@ -2,12 +2,15 @@
 
 use App\Enums\TtmStatus;
 use App\Models\CardSet;
+use App\Models\Category;
 use App\Models\Player;
 use App\Models\SetChecklistItem;
+use App\Models\Team;
 use App\Models\User;
 use App\Models\UserCard;
 use App\Models\UserTrackedSet;
 use App\Services\CardIntelligence\CardRecognitionService;
+use App\Services\CardIntelligence\Data\RecognizedCard;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -296,4 +299,198 @@ test('an unrecognized card without a fallback asks for a manual add', function (
     $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg')])
         ->assertUnprocessable()
         ->assertJsonPath('message', "We couldn't identify that card. Try a sharper photo or add it manually.");
+});
+
+/**
+ * @param  array<int, array<string, mixed>>  $raw
+ * @param  array<int, array<string, mixed>>  $graded
+ */
+function fakeCardSightPricing(array $raw, array $graded = [], array $card = []): void
+{
+    config(['knuckleball.card_intelligence.pricing_driver' => 'cardsight']);
+    Http::fake([
+        'api.cardsight.ai/v1/pricing/*' => Http::response(['raw' => ['count' => count($raw), 'records' => $raw], 'graded' => $graded]),
+        'api.cardsight.ai/*' => Http::response(['success' => true, 'detections' => [['confidence' => 'High', 'card' => griffeyCard($card)]]]),
+    ]);
+}
+
+test('cardsight pricing uses the median completed sale and the psa 10 comp', function () {
+    fakeCardSightPricing(
+        [
+            ['price' => 2, 'listing_type' => 'auction'],
+            ['price' => 4, 'listing_type' => 'auction'],
+            ['price' => 500, 'listing_type' => 'fixed'],
+        ],
+        [['company_name' => 'PSA', 'grades' => [
+            ['grade_value' => '9', 'records' => [['price' => 20, 'listing_type' => 'auction']]],
+            ['grade_value' => '10', 'records' => [['price' => 75.5, 'listing_type' => 'auction']]],
+        ]]],
+    );
+    Sanctum::actingAs(User::factory()->create());
+
+    $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg')])
+        ->assertCreated()
+        ->assertJsonPath('pricing.provider', 'cardsight')
+        ->assertJsonPath('card.estimated_raw_value', 3)
+        ->assertJsonPath('card.last_sold_graded_value', 75.5);
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), '/pricing/card-uuid') && $request['parallel_id'] === 'null');
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'sportscardspro'));
+});
+
+test('cardsight pricing falls back to asking prices and prices the matched parallel', function () {
+    fakeCardSightPricing(
+        [['price' => 1, 'listing_type' => 'fixed'], ['price' => 2, 'listing_type' => 'fixed'], ['price' => 9, 'listing_type' => 'fixed']],
+        [],
+        ['parallelSuggestions' => [['id' => 'gold-uuid', 'name' => 'Gold']]],
+    );
+    Sanctum::actingAs(User::factory()->create());
+
+    $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg')])
+        ->assertCreated()
+        ->assertJsonPath('card.estimated_raw_value', 2)
+        ->assertJsonPath('card.last_sold_graded_value', null);
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), '/pricing/') && $request['parallel_id'] === 'gold-uuid');
+});
+
+test('a cardsight pricing outage still adds the card', function () {
+    config(['knuckleball.card_intelligence.pricing_driver' => 'cardsight']);
+    Http::fake([
+        'api.cardsight.ai/v1/pricing/*' => Http::response('down', 500),
+        'api.cardsight.ai/*' => Http::response(['success' => true, 'detections' => [['confidence' => 'High', 'card' => griffeyCard()]]]),
+    ]);
+    Sanctum::actingAs(User::factory()->create());
+
+    $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg')])
+        ->assertCreated()
+        ->assertJsonPath('pricing', null)
+        ->assertJsonPath('card.estimated_raw_value', null);
+});
+
+test('repeat scans keep their price when the cache blocks objects', function () {
+    config(['cache.default' => 'database', 'cache.serializable_classes' => false]);
+    fakeCardSightPricing([['price' => 3, 'listing_type' => 'auction']]);
+    Sanctum::actingAs(User::factory()->create());
+
+    foreach (range(1, 2) as $scan) {
+        $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg')])
+            ->assertCreated()
+            ->assertJsonPath('card.estimated_raw_value', 3);
+    }
+});
+
+test('season years are filed under the year they started', function (mixed $year, ?int $expected) {
+    expect(RecognizedCard::parseYear($year))->toBe($expected);
+})->with([
+    ['1989', 1989],
+    [1989, 1989],
+    ['1995-96', 1995],
+    ['1999-00', 1999],
+    ['2023/24', 2023],
+    ['2023-2024', 2023],
+    ['', null],
+    [null, null],
+    ['unknown', null],
+    ['19955', null],
+]);
+
+test('scanning a season card labels its set and fills in a missing set year', function () {
+    $set = CardSet::factory()->create([
+        'external_set_id' => 'cardsight:fleer-1995', 'name' => 'Fleer', 'year' => null, 'manufacturer' => 'Fleer',
+    ]);
+    fakeCardSight(griffeyCard(['year' => '1995-96', 'manufacturer' => 'Fleer', 'releaseId' => 'fleer-1995', 'releaseName' => 'Fleer']));
+    Sanctum::actingAs(User::factory()->create());
+
+    $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg')])
+        ->assertCreated()
+        ->assertJsonPath('recognition.year', 1995)
+        ->assertJsonPath('card.set_label', '1995 Fleer Baseball');
+
+    expect(CardSet::sole()->is($set))->toBeTrue()
+        ->and($set->fresh()->year)->toBe(1995);
+});
+
+test('scanning never overwrites a set year that is already filled in', function () {
+    $set = CardSet::factory()->create(['external_set_id' => 'cardsight:don-1989', 'year' => 1990]);
+    fakeCardSight(griffeyCard());
+    Sanctum::actingAs(User::factory()->create());
+
+    $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg')])->assertCreated();
+
+    expect($set->fresh()->year)->toBe(1990);
+});
+
+test('a card can be scanned in as already signed', function () {
+    $user = User::factory()->create();
+    fakeCardSight(griffeyCard());
+    Sanctum::actingAs($user);
+
+    $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg'), 'is_signed' => '1'])
+        ->assertCreated()
+        ->assertJsonPath('card.ttm_status', 'signed')
+        ->assertJsonPath('card.returned_at', null)
+        ->assertJsonPath('set_progress.signed', 1);
+});
+
+/**
+ * @param  array<string, mixed>  $card
+ */
+function fakeCardSightWithSegments(array $card): void
+{
+    Http::fake([
+        'api.cardsight.ai/v1/catalog/segments*' => Http::response(['segments' => [
+            ['id' => 'seg-basketball', 'name' => 'Basketball'],
+            ['id' => 'seg-baseball', 'name' => 'Baseball'],
+        ]]),
+        'api.cardsight.ai/*' => Http::response(['success' => true, 'detections' => [['confidence' => 'High', 'card' => griffeyCard($card)]]]),
+        'www.sportscardspro.com/*' => Http::response(['status' => 'error']),
+    ]);
+}
+
+test('scanned sets carry the sport cardsight identified', function () {
+    fakeCardSightWithSegments(['segmentId' => 'seg-basketball', 'name' => 'Hersey Hawkins', 'year' => '1995-96', 'manufacturer' => 'Fleer', 'releaseId' => 'fleer', 'releaseName' => 'Fleer']);
+    Sanctum::actingAs(User::factory()->create());
+
+    $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg')])
+        ->assertCreated()
+        ->assertJsonPath('recognition.sport', 'basketball')
+        ->assertJsonPath('card.card_set.sport', 'basketball')
+        ->assertJsonPath('card.set_label', '1995 Fleer Basketball');
+});
+
+test('sets with the same name in different sports stay separate', function () {
+    CardSet::factory()->create(['external_set_id' => 'cardsight:other', 'name' => 'Fleer', 'manufacturer' => 'Fleer', 'year' => 1995, 'sport' => 'baseball']);
+    fakeCardSightWithSegments(['segmentId' => 'seg-basketball', 'year' => '1995-96', 'manufacturer' => 'Fleer', 'releaseId' => null, 'releaseName' => 'Fleer']);
+    Sanctum::actingAs(User::factory()->create());
+
+    $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg')])
+        ->assertCreated()
+        ->assertJsonPath('card.set_label', '1995 Fleer Basketball');
+
+    expect(CardSet::pluck('sport')->sort()->values()->all())->toBe(['baseball', 'basketball']);
+});
+
+test('the sport falls back to the player category when the provider has none', function () {
+    $category = Category::factory()->create(['name' => 'Basketball']);
+    Player::factory()->for(Team::factory()->create(['category_id' => $category->id]))->create(['name' => 'Ken Griffey Jr.']);
+    fakeCardSight(griffeyCard(['releaseName' => 'Hoops']));
+    Sanctum::actingAs(User::factory()->create());
+
+    $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg')])
+        ->assertCreated()
+        ->assertJsonPath('card.card_set.sport', 'basketball');
+});
+
+test('a failed sport lookup still adds the card', function () {
+    Http::fake([
+        'api.cardsight.ai/v1/catalog/segments*' => Http::response('down', 500),
+        'api.cardsight.ai/*' => Http::response(['success' => true, 'detections' => [['confidence' => 'High', 'card' => griffeyCard(['segmentId' => 'seg-x'])]]]),
+        'www.sportscardspro.com/*' => Http::response(['status' => 'error']),
+    ]);
+    Sanctum::actingAs(User::factory()->create());
+
+    $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg')])
+        ->assertCreated()
+        ->assertJsonPath('card.card_set.sport', null);
 });

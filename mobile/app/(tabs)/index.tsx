@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
@@ -27,6 +27,7 @@ export default function ScannerScreen() {
   const [editingLocation, setEditingLocation] = useState(false);
   const [locationDraft, setLocationDraft] = useState('');
   const [autoAddToSet, setAutoAddToSet] = useState(true);
+  const [isSigned, setIsSigned] = useState(false);
   const [remainingScans, setRemainingScans] = useState<number | null>(user?.remaining_free_scans ?? null);
 
   const onRemainingScans = useCallback(
@@ -37,7 +38,13 @@ export default function ScannerScreen() {
     [refreshUser],
   );
 
-  const { items, stats, enqueue, retry, clearFinished } = useScanQueue(onRemainingScans);
+  const { items, stats, enqueue, retry, changeStatus, refreshCards, clearFinished } = useScanQueue(onRemainingScans);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshCards();
+    }, [refreshCards]),
+  );
 
   const capture = useCallback(async () => {
     if (!camera.current || capturing) return;
@@ -45,14 +52,14 @@ export default function ScannerScreen() {
     try {
       Haptics.selectionAsync().catch(() => undefined);
       const photo = await camera.current.takePictureAsync({ quality: 0.85, shutterSound: false });
-      if (photo?.uri) enqueue(photo.uri, storageLocation, autoAddToSet);
+      if (photo?.uri) enqueue(photo.uri, storageLocation, autoAddToSet, isSigned);
     } catch {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
       Alert.alert('Camera not ready', 'Give the camera a moment to focus, then try again.');
     } finally {
       setCapturing(false);
     }
-  }, [autoAddToSet, capturing, enqueue, storageLocation]);
+  }, [autoAddToSet, capturing, enqueue, isSigned, storageLocation]);
 
   if (!permission) {
     return <View style={styles.black} />;
@@ -92,6 +99,7 @@ export default function ScannerScreen() {
         </Pressable>
         <View style={styles.toggle}>
           <ToggleButton label="Auto-Add to Set" value={autoAddToSet} onChange={setAutoAddToSet} onDark />
+          <ToggleButton label="Signed" value={isSigned} onChange={setIsSigned} onDark accessibilityLabel="Scanning signed cards" />
         </View>
       </SafeAreaView>
 
@@ -131,7 +139,7 @@ export default function ScannerScreen() {
         <FlatList
           data={items}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <ScanFeedRow item={item} onRetry={retry} />}
+          renderItem={({ item }) => <ScanFeedRow item={item} onRetry={retry} onChangeStatus={changeStatus} />}
           ListEmptyComponent={<Text style={styles.feedEmpty}>Line up a card and tap the shutter. Keep going — uploads run in the background.</Text>}
         />
       </View>
@@ -176,7 +184,7 @@ const styles = StyleSheet.create({
   pill: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 4 },
   pillLocked: { backgroundColor: 'rgba(0,0,0,0.55)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
   pillText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  toggle: { marginLeft: 'auto', marginTop: 4 },
+  toggle: { marginLeft: 'auto', marginTop: 4, alignItems: 'flex-end', gap: 6 },
   statusRow: { position: 'absolute', top: '44%', left: 0, right: 0, alignItems: 'center' },
   statusText: { color: '#fff', backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', fontSize: 12, fontWeight: '600' },
   shutterRow: { position: 'absolute', bottom: '38%', left: 0, right: 0, alignItems: 'center' },

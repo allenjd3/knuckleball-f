@@ -23,6 +23,7 @@ class CardSetResource extends JsonResource
             'year' => $this->year,
             'brand' => $this->manufacturer,
             'sport' => $this->sport,
+            'sport_label' => $this->sportLabel(),
             'total_cards' => $this->total_card_count,
             'external_set_id' => $this->external_set_id,
             'allow_public_contributions' => $this->allow_public_contributions,

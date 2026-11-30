@@ -26,6 +26,7 @@ class CardScanController extends Controller
             $request->file('image'),
             $request->input('storage_location'),
             $request->boolean('auto_add_to_set', true),
+            $request->boolean('is_signed'),
         );
 
         $card = $result['card']->load(['player.media', 'player.team', 'cardSet']);

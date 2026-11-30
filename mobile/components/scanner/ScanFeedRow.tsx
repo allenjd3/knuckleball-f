@@ -1,17 +1,33 @@
+import { router } from 'expo-router';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 
+import { StatusPicker } from '@/components/collection/StatusPicker';
 import { ConfidenceGauge } from '@/components/ui/ConfidenceGauge';
 import { Text } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
+import type { TtmStatus } from '@/lib/api/types';
 import { money } from '@/lib/format';
 import type { ScanItem } from '@/lib/scanner/useScanQueue';
 
-export function ScanFeedRow({ item, onRetry }: { item: ScanItem; onRetry: (id: string) => void }) {
+export function ScanFeedRow({
+  item,
+  onRetry,
+  onChangeStatus,
+}: {
+  item: ScanItem;
+  onRetry: (id: string) => void;
+  onChangeStatus: (item: ScanItem, status: TtmStatus) => void;
+}) {
   const result = item.result;
   const card = result?.card;
 
   return (
-    <View style={styles.row}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={card ? `View ${card.player_name}` : undefined}
+      disabled={!card}
+      onPress={() => card && router.push({ pathname: '/cards/[id]', params: { id: String(card.id) } })}
+      style={styles.row}>
       <Image source={{ uri: item.localUri }} style={styles.thumb} accessibilityIgnoresInvertColors />
       <View style={styles.body}>
         {item.status === 'done' && card ? (
@@ -47,15 +63,25 @@ export function ScanFeedRow({ item, onRetry }: { item: ScanItem; onRetry: (id: s
         )}
       </View>
       <View style={styles.trailing}>
+        {card && <StatusPicker status={card.ttm_status} onChange={(status) => onChangeStatus(item, status)} />}
         {item.status === 'done' && <ConfidenceGauge score={result?.ttm_confidence?.score ?? null} compact onDark />}
         {item.status === 'uploading' && <ActivityIndicator color={Brand.red} />}
+        {card && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Edit ${card.player_name}`}
+            onPress={() => router.push({ pathname: '/cards/[id]', params: { id: String(card.id), edit: '1' } })}
+            style={styles.retry}>
+            <Text style={styles.retryText}>Edit</Text>
+          </Pressable>
+        )}
         {item.status === 'error' && !item.upgradeRequired && (
           <Pressable accessibilityRole="button" onPress={() => onRetry(item.id)} style={styles.retry}>
             <Text style={styles.retryText}>Retry</Text>
           </Pressable>
         )}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -68,7 +94,7 @@ const styles = StyleSheet.create({
   flexShrink: { flexShrink: 1 },
   duplicate: { fontSize: 10, fontWeight: '600', color: '#fff', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, overflow: 'hidden' },
   meta: { color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 1 },
-  trailing: { alignItems: 'flex-end', justifyContent: 'center', minWidth: 60 },
+  trailing: { alignItems: 'flex-end', justifyContent: 'center', minWidth: 60, gap: 6 },
   retry: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.15)' },
   retryText: { color: '#fff', fontSize: 12, fontWeight: '700' },
 });

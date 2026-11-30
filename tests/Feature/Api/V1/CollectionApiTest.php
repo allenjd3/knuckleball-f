@@ -161,3 +161,77 @@ test('cards cannot be attached to another member\'s private set', function () {
 
     expect($user->trackedSets()->count())->toBe(0)->and($card->fresh()->card_set_id)->toBeNull();
 });
+
+test('marking an unmailed card signed does not invent a return date, and unsigned clears the dates', function () {
+    $user = User::factory()->create();
+    $card = UserCard::factory()->for($user)->create(['ttm_status' => 'unsigned', 'sent_at' => null, 'returned_at' => null]);
+    Sanctum::actingAs($user);
+
+    $this->patchJson(route('api.v1.collection.update', $card), ['ttm_status' => 'signed'])
+        ->assertSuccessful()
+        ->assertJsonPath('data.ttm_status', 'signed')
+        ->assertJsonPath('data.returned_at', null);
+
+    $card->update(['sent_at' => now(), 'returned_at' => now()]);
+
+    $this->patchJson(route('api.v1.collection.update', $card), ['ttm_status' => 'unsigned'])
+        ->assertSuccessful()
+        ->assertJsonPath('data.sent_at', null)
+        ->assertJsonPath('data.returned_at', null);
+});
+
+test('members can correct a misidentified card', function () {
+    $user = User::factory()->create();
+    $bream = Player::factory()->create(['name' => 'Sid Bream']);
+    $set = CardSet::factory()->catalog()->create(['name' => 'Topps Traded', 'manufacturer' => 'Topps', 'year' => 1991, 'sport' => 'baseball']);
+    $card = UserCard::factory()->for($user)->create([
+        'player_id' => null, 'player_name_raw' => 'Luis Gonzalez', 'card_set_id' => $set->id, 'card_number' => '48T', 'estimated_raw_value' => 4,
+    ]);
+    Sanctum::actingAs($user);
+
+    $this->patchJson(route('api.v1.collection.update', $card), ['player_name' => 'sid bream', 'card_number' => '13T', 'parallel' => null])
+        ->assertSuccessful()
+        ->assertJsonPath('data.player.id', $bream->id)
+        ->assertJsonPath('data.player_name', 'Sid Bream')
+        ->assertJsonPath('data.card_number', '13T')
+        ->assertJsonPath('data.parallel', 'Base')
+        ->assertJsonPath('data.card_set.id', $set->id)
+        ->assertJsonPath('data.estimated_raw_value', null);
+});
+
+test('correcting the set moves the card without rewriting the shared set', function () {
+    $user = User::factory()->create();
+    $baseball = CardSet::factory()->catalog()->create(['name' => 'Fleer', 'manufacturer' => 'Fleer', 'year' => 1995, 'sport' => 'baseball']);
+    $card = UserCard::factory()->for($user)->create(['card_set_id' => $baseball->id, 'card_number' => '17', 'parallel' => 'Base']);
+    Sanctum::actingAs($user);
+
+    $this->patchJson(route('api.v1.collection.update', $card), ['sport' => 'Basketball', 'estimated_raw_value' => 2.5])
+        ->assertSuccessful()
+        ->assertJsonPath('data.set_label', '1995 Fleer Basketball')
+        ->assertJsonPath('data.estimated_raw_value', 2.5);
+
+    $basketball = $card->fresh()->cardSet;
+    expect($baseball->fresh()->sport)->toBe('baseball')
+        ->and($basketball->is($baseball))->toBeFalse()
+        ->and($basketball->checklistItems()->sole()->card_number)->toBe('17')
+        ->and($user->fresh()->userCards()->count())->toBe(1);
+});
+
+test('edits that change nothing about the card keep its value', function () {
+    $user = User::factory()->create();
+    $card = UserCard::factory()->for($user)->create(['player_id' => null, 'player_name_raw' => 'Bobby Shantz', 'estimated_raw_value' => 6.7]);
+    Sanctum::actingAs($user);
+
+    $this->patchJson(route('api.v1.collection.update', $card), ['storage_location' => 'Box 1'])
+        ->assertSuccessful()
+        ->assertJsonPath('data.estimated_raw_value', 6.7);
+});
+
+test('corrections are validated', function () {
+    $user = User::factory()->create();
+    $card = UserCard::factory()->for($user)->create();
+    Sanctum::actingAs($user);
+
+    $this->patchJson(route('api.v1.collection.update', $card), ['player_name' => '', 'year' => 95])
+        ->assertJsonValidationErrors(['player_name', 'year']);
+});

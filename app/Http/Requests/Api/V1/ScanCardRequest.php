@@ -19,6 +19,7 @@ class ScanCardRequest extends FormRequest
         return [
             'image' => ['required', 'image', 'mimes:jpeg,jpg,png,heic,webp', 'max:10240'],
             'storage_location' => ['nullable', 'string', 'max:120'],
+            'is_signed' => ['nullable', 'boolean'],
             'auto_add_to_set' => ['nullable', 'boolean'],
         ];
     }

@@ -33,7 +33,7 @@ class CardScanService
     /**
      * @return array{card: UserCard, recognized: RecognizedCard, price: ?CardPriceQuote}
      */
-    public function scan(User $user, UploadedFile $image, ?string $storageLocation = null, bool $autoAddToSet = true): array
+    public function scan(User $user, UploadedFile $image, ?string $storageLocation = null, bool $autoAddToSet = true, bool $isSigned = false): array
     {
         if ($user->hasReachedFreeScanLimit()) {
             throw new FreeScanLimitReachedException((int) config('knuckleball.pro.free_scan_limit'));
@@ -49,9 +49,9 @@ class CardScanService
         $imagePath = Storage::disk(config('knuckleball.card_images.disk'))
             ->putFile(config('knuckleball.card_images.directory') . '/' . $user->id, $image);
 
-        $card = DB::transaction(function () use ($user, $recognized, $price, $imagePath, $storageLocation, $autoAddToSet) {
+        $card = DB::transaction(function () use ($user, $recognized, $price, $imagePath, $storageLocation, $autoAddToSet, $isSigned) {
             $player = $this->matcher->matchPlayer($recognized->playerName);
-            $set = $this->matcher->resolveSet($recognized, $user);
+            $set = $this->matcher->resolveSet($recognized, $user, $player);
 
             if ($set && $autoAddToSet) {
                 if ($recognized->cardNumber) {
@@ -72,7 +72,7 @@ class CardScanService
                 'parallel' => $recognized->parallel,
                 'rarity_label' => $recognized->rarityLabel,
                 'source' => UserCardSource::Scanned,
-                'ttm_status' => TtmStatus::Unsigned,
+                'ttm_status' => $isSigned ? TtmStatus::Signed : TtmStatus::Unsigned,
                 'storage_location' => $storageLocation,
                 'estimated_raw_value' => $price?->estimatedRawValue,
                 'last_sold_graded_value' => $price?->lastSoldGradedValue(),

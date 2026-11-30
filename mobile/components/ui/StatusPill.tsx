@@ -25,7 +25,7 @@ export function StatusPill({ status, onPress }: { status: TtmStatus; onPress?: (
   }
 
   return (
-    <Pressable accessibilityRole="button" accessibilityHint="Moves the card to the next TTM status" onPress={onPress}>
+    <Pressable accessibilityRole="button" accessibilityHint="Choose a status for this card" onPress={onPress}>
       {pill}
     </Pressable>
   );

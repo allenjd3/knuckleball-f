@@ -23,12 +23,20 @@ class CardMarketPricingService
             return null;
         }
 
-        $cacheKey = 'card-price:' . $this->driver->name() . ':' . md5(json_encode([
+        $cacheKey = 'card-price:v2:' . $this->driver->name() . ':' . md5(json_encode([
             $card->year, $card->brand, $card->setName, $card->playerName, $card->cardNumber, $card->parallel,
+            $card->externalCardId, $card->externalParallelId,
         ]));
 
         try {
-            return Cache::remember($cacheKey, now()->addHours(12), fn () => $this->driver->quote($card));
+            // Cached as plain values: cache.serializable_classes blocks objects.
+            $quote = Cache::remember($cacheKey, now()->addHours(12), function () use ($card) {
+                $quote = $this->driver->quote($card);
+
+                return $quote ? get_object_vars($quote) : null;
+            });
+
+            return $quote ? new CardPriceQuote(...$quote) : null;
         } catch (Throwable $exception) {
             Log::warning('Card pricing driver failed', [
                 'driver' => $this->driver->name(),
