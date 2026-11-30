@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -29,7 +29,11 @@ const CARD_FILTERS: { value: CardFilter; label: string }[] = [
 ];
 
 export default function CollectionScreen() {
-  const [view, setView] = useState<View_>('cards');
+  const params = useLocalSearchParams<{ view?: View_ }>();
+  const [chosen, setChosen] = useState<{ view: View_; forParam?: string } | null>(null);
+  const linkedView: View_ = params.view === 'sets' || params.view === 'packs' ? params.view : 'cards';
+  const view: View_ = chosen && chosen.forParam === params.view ? chosen.view : linkedView;
+  const setView = (value: View_) => setChosen({ view: value, forParam: params.view });
   const [cardFilter, setCardFilter] = useState<CardFilter>('all');
   const [location, setLocation] = useState<string | null>(null);
 

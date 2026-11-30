@@ -38,8 +38,12 @@ const NO_FILTERS = {};
  */
 export default function ProfileScreen() {
   const { user, signOut, refreshUser } = useAuth();
-  const params = useLocalSearchParams<{ upgrade?: string }>();
-  const [tab, setTab] = useState<ProfileTab>('returns');
+  const params = useLocalSearchParams<{ upgrade?: string; tab?: ProfileTab }>();
+  // A tab picked by hand wins until a link (e.g. from the More menu) asks for another one.
+  const [chosen, setChosen] = useState<{ tab: ProfileTab; forParam?: string } | null>(null);
+  const linkedTab: ProfileTab = params.tab && TABS.some((item) => item.value === params.tab) ? params.tab : 'returns';
+  const tab: ProfileTab = chosen && chosen.forParam === params.tab ? chosen.tab : linkedTab;
+  const setTab = (value: ProfileTab) => setChosen({ tab: value, forParam: params.tab });
   const [upgradeOpened, setShowUpgrade] = useState(false);
   const [unreadMessages, setUnreadMessages] = useState(0);
 

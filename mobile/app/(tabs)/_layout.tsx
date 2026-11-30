@@ -11,7 +11,7 @@ const TAB_BAR_HEIGHT = 70;
 const TAB_BAR_GAP = 12;
 
 function TabIcon({ name, color }: { name: SymbolViewProps['name']; color: ColorValue }) {
-  return <SymbolView name={name} tintColor={String(color)} size={24} />;
+  return <SymbolView name={name} tintColor={String(color)} size={26} weight="semibold" />;
 }
 
 /**
@@ -26,7 +26,7 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: '#fff',
-        tabBarInactiveTintColor: 'rgba(255,255,255,0.6)',
+        tabBarInactiveTintColor: 'rgba(255,255,255,0.78)',
         tabBarStyle: {
           position: 'absolute',
           left: 16,
@@ -44,7 +44,7 @@ export default function TabLayout() {
           shadowOffset: { width: 0, height: 6 },
           elevation: 10,
         },
-        tabBarLabelStyle: { fontFamily: Fonts.bodyBold, fontSize: 11, lineHeight: 16, fontWeight: '600' },
+        tabBarLabelStyle: { fontFamily: Fonts.bodyBold, fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 0.2 },
         tabBarIconStyle: { marginBottom: 2 },
         sceneStyle: { paddingBottom: reservedSpace, backgroundColor: Brand.canvas },
         headerShown: useClientOnlyValue(false, true),
@@ -86,6 +86,14 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => (
             <TabIcon color={color} name={{ ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' }} />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="more"
+        options={{
+          title: 'More',
+          headerShown: false,
+          tabBarIcon: ({ color }) => <TabIcon color={color} name={{ ios: 'line.3.horizontal', android: 'menu', web: 'menu' }} />,
         }}
       />
     </Tabs>
