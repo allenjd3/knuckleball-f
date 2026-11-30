@@ -60,11 +60,7 @@ class UserCard extends Model
             return null;
         }
 
-        return trim(implode(' ', array_filter([
-            $this->cardSet->year,
-            $this->cardSet->manufacturer,
-            $this->cardSet->name,
-        ])));
+        return $this->cardSet->displayName();
     }
 
     /**

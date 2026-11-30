@@ -7,7 +7,11 @@ use App\Services\CardIntelligence\Data\RecognizedCard;
 use Illuminate\Support\Facades\Http;
 
 /**
- * Ximilar Collectibles API — fallback card identification provider.
+ * Ximilar Collectibles Recognition (POST /collectibles/v2/sport_id) —
+ * fallback provider. Per the Ximilar docs the card's details live in
+ * records[0]._objects[name=Card]._identification.best_match with
+ * name, year, company, set_name, sub_set, card_number and card_type.
+ * The service requires a Ximilar Business 100K plan or higher.
  */
 class XimilarRecognitionDriver implements CardRecognitionDriver
 {
@@ -29,30 +33,28 @@ class XimilarRecognitionDriver implements CardRecognitionDriver
             ->acceptJson()
             ->post('/sport_id', [
                 'records' => [['_base64' => base64_encode($imageContents)]],
-                'pricing' => false,
             ])
             ->throw();
 
-        $match = $response->json('records.0._objects.0._identification.best_match');
+        $card = collect($response->json('records.0._objects', []))
+            ->first(fn ($object) => filled(data_get($object, '_identification.best_match.name')));
 
-        if (! is_array($match) || blank(data_get($match, 'name'))) {
+        if (! $card) {
             return null;
         }
 
-        $setName = data_get($match, 'set_name');
-        $year = data_get($match, 'year') ? (int) data_get($match, 'year') : null;
-        $brand = data_get($match, 'company') ?? data_get($match, 'brand');
+        $match = $card['_identification']['best_match'];
 
         return new RecognizedCard(
-            playerName: data_get($match, 'name'),
-            year: $year,
-            brand: $brand,
-            setName: $setName,
-            externalSetId: data_get($match, 'set_id') ? 'ximilar:' . data_get($match, 'set_id') : null,
-            cardNumber: data_get($match, 'card_number') ? ltrim((string) data_get($match, 'card_number'), '#') : null,
+            playerName: $match['name'],
+            year: is_numeric(data_get($match, 'year')) ? (int) $match['year'] : null,
+            brand: data_get($match, 'company'),
+            setName: data_get($match, 'set_name'),
+            externalSetId: null,
+            cardNumber: filled(data_get($match, 'card_number')) ? ltrim((string) $match['card_number'], '#') : null,
             parallel: data_get($match, 'sub_set') ?: 'Base',
-            rarityLabel: data_get($match, 'rarity'),
-            confidence: data_get($response->json('records.0._objects.0'), 'prob'),
+            rarityLabel: data_get($match, 'card_type'),
+            confidence: is_numeric(data_get($card, 'prob')) ? (float) $card['prob'] : null,
             provider: $this->name(),
         );
     }

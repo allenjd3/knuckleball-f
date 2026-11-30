@@ -24,7 +24,12 @@ beforeEach(function () {
 function fakeCardSight(array $card): void
 {
     Http::fake([
-        'api.cardsight.ai/*' => Http::response(['detections' => [['confidence' => 0.97, 'card' => $card]]]),
+        'api.cardsight.ai/*' => Http::response([
+            'success' => true,
+            'detections' => [['confidence' => 'High', 'zIndex' => 0, 'card' => $card]],
+            'detectedCount' => 1,
+            'identifiedCount' => 1,
+        ]),
         'www.sportscardspro.com/*' => Http::response([
             'status' => 'success',
             'id' => '123',
@@ -36,14 +41,21 @@ function fakeCardSight(array $card): void
     ]);
 }
 
+/**
+ * A detection card in CardSight's documented response shape.
+ */
 function griffeyCard(array $overrides = []): array
 {
     return [
+        'id' => 'card-uuid',
         'name' => 'Ken Griffey Jr.',
-        'year' => 1989,
+        'year' => '1989',
         'manufacturer' => 'Donruss',
+        'releaseId' => 'don-1989',
+        'releaseName' => 'Baseball',
+        'setId' => 'base-set-uuid',
+        'setName' => 'Base Set',
         'number' => '33',
-        'set' => ['id' => 'don-1989', 'name' => 'Baseball', 'year' => 1989],
         ...$overrides,
     ];
 }
@@ -87,7 +99,14 @@ test('scanning a card adds it to my collection and lights up the matching set sl
 
 test('scanning a card from an unknown set creates a catalog set and checklist slot', function () {
     $user = User::factory()->create();
-    fakeCardSight(griffeyCard(['year' => 2023, 'set' => ['name' => 'Update', 'year' => 2023], 'number' => 'US100', 'parallel' => ['name' => 'Gold', 'numberedTo' => 2023]]));
+    fakeCardSight(griffeyCard([
+        'year' => '2023',
+        'releaseId' => null,
+        'releaseName' => 'Update',
+        'number' => 'US100',
+        'numberedTo' => 2023,
+        'parallelSuggestions' => [['id' => 'p1', 'name' => 'Gold', 'numberedTo' => 2023, 'confidence' => 'High']],
+    ]));
 
     Sanctum::actingAs($user);
 
@@ -125,7 +144,8 @@ test('recognition falls back to Ximilar when CardSight fails', function () {
         'api.cardsight.ai/*' => Http::response('Server error', 500),
         'api.ximilar.com/*' => Http::response(['records' => [['_objects' => [[
             'prob' => 0.9,
-            '_identification' => ['best_match' => ['name' => 'Mike Trout', 'year' => 2011, 'company' => 'Topps', 'set_name' => 'Update', 'card_number' => '#US175']],
+            'name' => 'Card',
+            '_identification' => ['best_match' => ['name' => 'Mike Trout', 'year' => '2011', 'company' => 'Topps', 'set_name' => 'Update', 'card_number' => '#US175', 'card_type' => 'Rookie Card']],
         ]]]]]),
         'www.sportscardspro.com/*' => Http::response(['status' => 'error']),
     ]);
@@ -136,6 +156,7 @@ test('recognition falls back to Ximilar when CardSight fails', function () {
         ->assertCreated()
         ->assertJsonPath('recognition.provider', 'ximilar')
         ->assertJsonPath('card.card_number', 'US175')
+        ->assertJsonPath('card.rarity_label', 'Rookie Card')
         ->assertJsonPath('card.estimated_raw_value', null);
 });
 
@@ -209,4 +230,40 @@ test('scanning requires authentication and an image', function () {
 
     Sanctum::actingAs(User::factory()->create());
     $this->postJson(route('api.v1.cards.scan'))->assertJsonValidationErrors(['image']);
+});
+
+test('cardsight subsets, attributes and confidence tiers are mapped', function () {
+    $user = User::factory()->create();
+    fakeCardSight(griffeyCard([
+        'releaseName' => 'Donruss Baseball',
+        'setName' => 'Rated Rookies',
+        'attributes' => ['Rookie'],
+        'numberedTo' => 99,
+    ]));
+
+    Sanctum::actingAs($user);
+
+    $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg')])
+        ->assertCreated()
+        ->assertJsonPath('card.parallel', 'Rated Rookies')
+        ->assertJsonPath('card.rarity_label', 'Rookie · /99')
+        ->assertJsonPath('card.set_label', '1989 Donruss Baseball')
+        ->assertJsonPath('recognition.confidence', 0.95);
+});
+
+test('set-level cardsight matches without a player fall back to ximilar', function () {
+    $user = User::factory()->create();
+    Http::fake([
+        'api.cardsight.ai/*' => Http::response(['success' => true, 'detections' => [['confidence' => 'Low', 'card' => ['releaseName' => 'Baseball', 'year' => '1989']]]]),
+        'api.ximilar.com/*' => Http::response(['records' => [['_objects' => [[
+            '_identification' => ['best_match' => ['name' => 'Ken Griffey Jr.', 'year' => 1989, 'company' => 'Upper Deck', 'set_name' => 'Baseball', 'card_number' => '1']],
+        ]]]]]),
+        'www.sportscardspro.com/*' => Http::response(['status' => 'error']),
+    ]);
+
+    Sanctum::actingAs($user);
+
+    $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg')])
+        ->assertCreated()
+        ->assertJsonPath('recognition.provider', 'ximilar');
 });

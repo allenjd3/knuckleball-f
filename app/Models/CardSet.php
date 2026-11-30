@@ -114,9 +114,19 @@ class CardSet extends Model
             || $user->isEditor();
     }
 
+    /**
+     * e.g. "1989 Donruss Baseball" or "2023 Topps Chrome" (the brand isn't
+     * repeated when the set name already starts with it).
+     */
     public function displayName(): string
     {
-        return trim(implode(' ', array_filter([$this->year, $this->manufacturer, $this->name])));
+        $brand = $this->manufacturer;
+
+        if ($brand && $this->name && str_starts_with(mb_strtolower($this->name), mb_strtolower($brand))) {
+            $brand = null;
+        }
+
+        return trim(implode(' ', array_filter([$this->year, $brand, $this->name])));
     }
 
     public function path(): string

@@ -7,10 +7,18 @@ use App\Services\CardIntelligence\Data\RecognizedCard;
 use Illuminate\Support\Facades\Http;
 
 /**
- * CardSight AI — primary card identification provider.
+ * CardSight AI (https://api.cardsight.ai, POST /v1/identify/card) — primary
+ * card identification provider. Response fields per the CardSight OpenAPI
+ * spec: detections[].card.{name, year, manufacturer, releaseName, releaseId,
+ * setName, number, numberedTo, attributes, parallelSuggestions} and a
+ * High / Medium / Low confidence tier per detection.
  */
 class CardSightRecognitionDriver implements CardRecognitionDriver
 {
+    private const array CONFIDENCE = ['High' => 0.95, 'Medium' => 0.82, 'Low' => 0.62];
+
+    private const array BASE_SET_NAMES = ['base', 'base set'];
+
     public function name(): string
     {
         return 'cardsight';
@@ -31,55 +39,65 @@ class CardSightRecognitionDriver implements CardRecognitionDriver
             ->post('/identify/card')
             ->throw();
 
-        $card = $response->json('detections.0.card')
-            ?? $response->json('cards.0')
-            ?? $response->json('card');
+        $detection = collect($response->json('detections', []))
+            ->filter(fn ($detection) => filled(data_get($detection, 'card.name')))
+            ->sortByDesc(fn ($detection) => (int) data_get($detection, 'zIndex', 0))
+            ->first();
 
-        if (! is_array($card) || blank(data_get($card, 'name') ?? data_get($card, 'player'))) {
+        if (! $detection) {
             return null;
         }
 
+        $card = $detection['card'];
+        $setName = data_get($card, 'setName');
+
         return new RecognizedCard(
-            playerName: data_get($card, 'name') ?? data_get($card, 'player'),
-            year: ($year = data_get($card, 'year') ?? data_get($card, 'set.year')) ? (int) $year : null,
-            brand: data_get($card, 'manufacturer') ?? data_get($card, 'brand') ?? data_get($card, 'set.manufacturer'),
-            setName: data_get($card, 'set.name') ?? data_get($card, 'setName') ?? data_get($card, 'releaseName'),
-            externalSetId: ($setId = data_get($card, 'set.id') ?? data_get($card, 'setId')) ? 'cardsight:' . $setId : null,
-            cardNumber: ($number = data_get($card, 'number') ?? data_get($card, 'cardNumber')) ? (string) $number : null,
-            parallel: $this->parallel($card),
+            playerName: $card['name'],
+            year: is_numeric(data_get($card, 'year')) ? (int) $card['year'] : null,
+            brand: data_get($card, 'manufacturer'),
+            setName: data_get($card, 'releaseName') ?? $setName,
+            externalSetId: data_get($card, 'releaseId') ? 'cardsight:' . $card['releaseId'] : null,
+            cardNumber: filled(data_get($card, 'number')) ? ltrim((string) $card['number'], '#') : null,
+            parallel: $this->parallel($card, $setName),
             rarityLabel: $this->rarityLabel($card),
-            confidence: ($confidence = $response->json('detections.0.confidence') ?? data_get($card, 'confidence')) !== null
-                ? (float) $confidence
-                : null,
+            confidence: self::CONFIDENCE[data_get($detection, 'confidence')] ?? null,
             provider: $this->name(),
         );
     }
 
     /**
+     * The best parallel suggestion, otherwise the subset (e.g. "Rookie
+     * Variations") when the card isn't from the base set.
+     *
      * @param  array<string, mixed>  $card
      */
-    private function parallel(array $card): string
+    private function parallel(array $card, ?string $setName): string
     {
-        $parallel = data_get($card, 'parallel');
+        $suggestion = data_get($card, 'parallelSuggestions.0.name');
 
-        if (is_array($parallel)) {
-            $parallel = data_get($parallel, 'name');
+        if (filled($suggestion)) {
+            return (string) $suggestion;
         }
 
-        return filled($parallel) ? (string) $parallel : 'Base';
+        if (filled($setName) && ! in_array(mb_strtolower(trim($setName)), self::BASE_SET_NAMES, true)) {
+            return $setName;
+        }
+
+        return 'Base';
     }
 
     /**
+     * e.g. "Rookie · /25"
+     *
      * @param  array<string, mixed>  $card
      */
     private function rarityLabel(array $card): ?string
     {
-        if ($rarity = data_get($card, 'rarity')) {
-            return (string) $rarity;
-        }
+        $parts = array_filter([
+            ...array_map('strval', (array) data_get($card, 'attributes', [])),
+            data_get($card, 'numberedTo') ? '/' . data_get($card, 'numberedTo') : null,
+        ]);
 
-        $numberedTo = data_get($card, 'parallel.numberedTo');
-
-        return $numberedTo ? '/' . $numberedTo : null;
+        return $parts === [] ? null : implode(' · ', $parts);
     }
 }
