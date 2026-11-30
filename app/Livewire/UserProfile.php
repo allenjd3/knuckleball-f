@@ -13,6 +13,7 @@ use App\Models\UserSnapshot;
 use App\Models\UserTrackedSet;
 use App\Notifications\NewFollower;
 use App\Services\CardIntelligence\Data\SetProgress;
+use App\Services\DuplicateCardService;
 use App\Services\MarketplaceService;
 use App\Services\SetProgressService;
 use App\Services\UserStatsService;
@@ -175,6 +176,26 @@ class UserProfile extends Component implements HasActions, HasForms
             'ready_to_mail' => (int) ($counts[TtmStatus::Unsigned->value] ?? 0),
             'completion' => $sets->isEmpty() ? 0 : (int) round($sets->avg(fn ($row) => $row['progress']->completionPercentage())),
         ];
+    }
+
+    /**
+     * Spare copies of cards the owner has more than once, not yet listed.
+     */
+    #[Computed]
+    public function unlistedDuplicates()
+    {
+        return $this->isOwner ? app(DuplicateCardService::class)->unlistedSpares($this->user) : collect();
+    }
+
+    public function listDuplicatesForTrade(DuplicateCardService $duplicates): void
+    {
+        abort_unless($this->isOwner, 403);
+
+        $listed = $duplicates->listSparesForTrade($this->user);
+        unset($this->unlistedDuplicates);
+        $this->refreshCollection();
+
+        $this->dispatch('notify', message: "Listed {$listed} duplicate " . str('card')->plural($listed) . ' for trade.');
     }
 
     public function copyPack(int $packId): void

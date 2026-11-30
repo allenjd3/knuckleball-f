@@ -16,6 +16,8 @@ use App\Models\UserTrackedSet;
 use App\Services\CardCatalogMatcher;
 use App\Services\CardIntelligence\Data\RecognizedCard;
 use App\Services\CollectionCsvExporter;
+use App\Services\DuplicateCardService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
@@ -166,6 +168,21 @@ class CollectionController extends Controller
         $card->delete();
 
         return response()->noContent();
+    }
+
+    public function duplicates(Request $request, DuplicateCardService $duplicates): JsonResponse
+    {
+        return response()->json([
+            'data' => $duplicates->groupsFor($request->user())->map(fn (array $group) => [
+                'keep' => UserCardResource::make($group['keep'])->resolve($request),
+                'spares' => UserCardResource::collection($group['spares'])->resolve($request),
+            ]),
+        ]);
+    }
+
+    public function listDuplicates(Request $request, DuplicateCardService $duplicates): JsonResponse
+    {
+        return response()->json(['listed' => $duplicates->listSparesForTrade($request->user())]);
     }
 
     public function export(Request $request, CollectionCsvExporter $exporter): StreamedResponse

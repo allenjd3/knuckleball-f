@@ -7,6 +7,7 @@ use App\Http\Requests\Api\V1\ScanCardRequest;
 use App\Http\Resources\V1\UserCardResource;
 use App\Services\CardIntelligence\TtmMomentumService;
 use App\Services\CardScanService;
+use App\Services\DuplicateCardService;
 use App\Services\SetProgressService;
 use Illuminate\Http\JsonResponse;
 
@@ -37,6 +38,7 @@ class CardScanController extends Controller
             'pricing' => $result['price']?->toArray(),
             'ttm_confidence' => $confidence?->toArray(),
             'set_progress' => $progress?->toArray(),
+            'other_copies' => app(DuplicateCardService::class)->otherCopiesCount($card),
             'remaining_free_scans' => $user->fresh()->remainingFreeScans(),
         ], 201);
     }

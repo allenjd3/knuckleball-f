@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Enums\TtmStatus;
 use App\Enums\UserCardSource;
+use App\Observers\UserCardObserver;
 use Database\Factories\UserCardFactory;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -14,6 +16,7 @@ use Illuminate\Support\Facades\Storage;
 /**
  * A physical card in a user's "My Collection".
  */
+#[ObservedBy([UserCardObserver::class])]
 class UserCard extends Model
 {
     /** @use HasFactory<UserCardFactory> */

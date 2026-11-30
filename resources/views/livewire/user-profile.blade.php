@@ -220,6 +220,24 @@
                 </div>
             @endif
 
+            {{-- Duplicate trade bait --}}
+            @if ($this->unlistedDuplicates->isNotEmpty())
+                <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-sm font-semibold text-blue-900">
+                            You have {{ $this->unlistedDuplicates->count() }} duplicate {{ Str::plural('card', $this->unlistedDuplicates->count()) }}
+                        </p>
+                        <p class="text-xs text-blue-700 truncate">
+                            {{ $this->unlistedDuplicates->take(3)->map(fn ($card) => $card->displayName() . ($card->card_number ? ' #' . $card->card_number : ''))->join(', ') }}@if ($this->unlistedDuplicates->count() > 3) and more @endif.
+                            We'll keep your best copy of each.
+                        </p>
+                    </div>
+                    <button type="button" wire:click="listDuplicatesForTrade" class="px-3 py-1.5 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 shrink-0">
+                        List extras for trade
+                    </button>
+                </div>
+            @endif
+
             {{-- View toggle --}}
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="inline-flex rounded-lg border border-gray-200 p-0.5 bg-gray-50" role="tablist">

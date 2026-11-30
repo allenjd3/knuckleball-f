@@ -31,6 +31,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('cards/scan', CardScanController::class)->middleware('throttle:60,1')->name('cards.scan');
 
         Route::get('collection/export.csv', [CollectionController::class, 'export'])->name('collection.export');
+        Route::get('collection/duplicates', [CollectionController::class, 'duplicates'])->name('collection.duplicates');
+        Route::post('collection/duplicates/list', [CollectionController::class, 'listDuplicates'])->name('collection.duplicates.list');
         Route::get('collection', [CollectionController::class, 'index'])->name('collection.index');
         Route::post('collection', [CollectionController::class, 'store'])->name('collection.store');
         Route::get('collection/{card}', [CollectionController::class, 'show'])->name('collection.show');
