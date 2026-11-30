@@ -79,7 +79,7 @@ export default function SetDetailScreen() {
 
       <View style={styles.actions}>
         <Pressable accessibilityRole="button" style={[styles.button, set.tracking ? styles.buttonSecondary : null]} onPress={toggleTracking}>
-          <Text style={[styles.buttonText, set.tracking ? styles.buttonTextSecondary : null]}>{set.tracking ? 'Tracking ✓' : 'Track Set'}</Text>
+          <Text style={[styles.buttonText, set.tracking ? styles.buttonTextSecondary : null]}>{set.tracking ? 'Tracking' : 'Track Set'}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" style={[styles.button, styles.buttonSecondary]} onPress={duplicate}>
           <Text style={[styles.buttonText, styles.buttonTextSecondary]}>Duplicate</Text>

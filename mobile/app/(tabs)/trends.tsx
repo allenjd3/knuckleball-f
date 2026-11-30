@@ -115,7 +115,7 @@ function Badges({ badges }: { badges: TrendBadge[] }) {
     <View style={styles.badges}>
       {badges.map((badge) => (
         <Text key={badge} style={[styles.badge, badge === 'Hot Streak' ? styles.badgeHot : styles.badgeWarn]}>
-          {badge === 'Hot Streak' ? '🔥 Hot Streak' : '⚠️ RTS Warning'}
+          {badge}
         </Text>
       ))}
     </View>
@@ -154,7 +154,7 @@ function LikelyRow({ item, rank }: { item: MostLikelyReturn; rank: number }) {
           {confidence.returns_last_90_days} returns / 90d
           {confidence.median_turnaround_days != null ? ` · ~${Math.round(confidence.median_turnaround_days)}d turnaround` : ''}
         </Text>
-        {item.unsigned_cards_count > 0 && <Text style={styles.ready}>📬 {item.unsigned_cards_count} of your cards ready to mail</Text>}
+        {item.unsigned_cards_count > 0 && <Text style={styles.ready}>{item.unsigned_cards_count} of your cards ready to mail</Text>}
         <Badges badges={confidence.badges} />
       </View>
       <ConfidenceGauge score={confidence.score} compact />

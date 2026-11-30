@@ -41,7 +41,7 @@ export function CollectionCardRow({
           {cardTitle(card)}
         </Text>
         <Text numberOfLines={1} style={styles.meta}>
-          {card.storage_location ? `📦 ${card.storage_location} · ` : ''}Raw {money(card.estimated_raw_value)}
+          {card.storage_location ? `${card.storage_location} · ` : ''}Raw {money(card.estimated_raw_value)}
           {card.is_for_sale_or_trade && card.asking_price != null ? ` · Asking ${money(card.asking_price)}` : ''}
         </Text>
       </View>

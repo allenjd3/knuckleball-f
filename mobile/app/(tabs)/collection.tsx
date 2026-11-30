@@ -95,7 +95,7 @@ export default function CollectionScreen() {
               </ScrollView>
               {locations.length > 0 && (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                  <Chip label="📦 Any location" active={location === null} onPress={() => setLocation(null)} />
+                  <Chip label="Any location" active={location === null} onPress={() => setLocation(null)} />
                   {locations.map((name) => (
                     <Chip key={name} label={name} active={location === name} onPress={() => setLocation(name)} />
                   ))}

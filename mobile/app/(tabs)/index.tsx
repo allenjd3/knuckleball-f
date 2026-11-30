@@ -1,6 +1,7 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, FlatList, Modal, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -83,8 +84,9 @@ export default function ScannerScreen() {
             setLocationDraft(storageLocation ?? '');
             setEditingLocation(true);
           }}>
+          {storageLocation && <SymbolView name={{ ios: 'lock.fill', android: 'lock', web: 'lock' }} tintColor="#fff" size={14} />}
           <Text style={styles.pillText} numberOfLines={1}>
-            {storageLocation ? `🔒 ${storageLocation}` : 'Set storage location'}
+            {storageLocation ?? 'Set storage location'}
           </Text>
         </Pressable>
         <View style={[styles.pill, styles.toggle]}>
@@ -171,7 +173,7 @@ const styles = StyleSheet.create({
   permissionButton: { marginTop: 20, backgroundColor: Brand.red, borderRadius: 999, paddingHorizontal: 24, paddingVertical: 12 },
   permissionButtonText: { color: '#fff', fontWeight: '700' },
   topBar: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 8 },
-  pill: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 4 },
+  pill: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 4 },
   pillLocked: { backgroundColor: Brand.red },
   pillText: { color: '#fff', fontWeight: '700', fontSize: 13 },
   toggle: { gap: 6, paddingVertical: 2, marginLeft: 'auto' },

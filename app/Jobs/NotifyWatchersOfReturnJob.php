@@ -39,7 +39,7 @@ class NotifyWatchersOfReturnJob implements ShouldQueue
             ->chunkById(500, function ($watchers) use ($push, $player, $body, $mail) {
                 $push->send(
                     $watchers->pluck('expo_push_token')->all(),
-                    "🔥 {$player->name} is signing",
+                    "{$player->name} is signing",
                     $body,
                     ['type' => 'ttm_return', 'player_id' => $player->id, 'player_slug' => $player->slug, 'postal_mail_id' => $mail->id],
                 );

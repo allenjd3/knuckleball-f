@@ -1,3 +1,4 @@
+import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 
@@ -58,9 +59,10 @@ export function UpgradeCard({ onUpgraded }: { onUpgraded: () => void }) {
     <View style={styles.card}>
       <Text style={styles.badge}>KNUCKLEBALL PRO</Text>
       {PERKS.map((perk) => (
-        <Text key={perk} style={styles.perk}>
-          ✓ {perk}
-        </Text>
+        <View key={perk} style={styles.perkRow}>
+          <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} tintColor="#fff" size={14} />
+          <Text style={styles.perk}>{perk}</Text>
+        </View>
       ))}
       {packages === null ? (
         <ActivityIndicator color="#fff" style={{ marginTop: 16 }} />
@@ -86,7 +88,8 @@ export function UpgradeCard({ onUpgraded }: { onUpgraded: () => void }) {
 const styles = StyleSheet.create({
   card: { backgroundColor: Brand.red, borderRadius: 16, padding: 18, margin: 12 },
   badge: { color: '#fff', fontFamily: Fonts.display, letterSpacing: 3, fontSize: 15, marginBottom: 10 },
-  perk: { color: 'rgba(255,255,255,0.92)', fontSize: 13, marginTop: 4 },
+  perkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  perk: { flex: 1, color: 'rgba(255,255,255,0.92)', fontSize: 13 },
   buttons: { marginTop: 16, gap: 8 },
   button: { backgroundColor: '#fff', borderRadius: 999, paddingVertical: 12, alignItems: 'center' },
   buttonText: { color: Brand.red, fontWeight: '800' },
