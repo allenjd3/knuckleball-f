@@ -41,7 +41,7 @@ return [
     */
 
     'card_intelligence' => [
-        'recognition_drivers' => array_filter(explode(',', (string) env('CARD_RECOGNITION_DRIVERS', 'cardsight,ximilar'))),
+        'recognition_drivers' => array_filter(explode(',', (string) env('CARD_RECOGNITION_DRIVERS', 'cardsight'))),
         'pricing_driver' => env('CARD_PRICING_DRIVER', 'sportscardspro'),
     ],
 

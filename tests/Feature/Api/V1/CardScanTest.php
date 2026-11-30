@@ -7,6 +7,7 @@ use App\Models\SetChecklistItem;
 use App\Models\User;
 use App\Models\UserCard;
 use App\Models\UserTrackedSet;
+use App\Services\CardIntelligence\CardRecognitionService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -139,6 +140,7 @@ test('auto add to set can be turned off', function () {
 });
 
 test('recognition falls back to Ximilar when CardSight fails', function () {
+    config(['knuckleball.card_intelligence.recognition_drivers' => ['cardsight', 'ximilar']]);
     $user = User::factory()->create();
     Http::fake([
         'api.cardsight.ai/*' => Http::response('Server error', 500),
@@ -252,6 +254,7 @@ test('cardsight subsets, attributes and confidence tiers are mapped', function (
 });
 
 test('set-level cardsight matches without a player fall back to ximilar', function () {
+    config(['knuckleball.card_intelligence.recognition_drivers' => ['cardsight', 'ximilar']]);
     $user = User::factory()->create();
     Http::fake([
         'api.cardsight.ai/*' => Http::response(['success' => true, 'detections' => [['confidence' => 'Low', 'card' => ['releaseName' => 'Baseball', 'year' => '1989']]]]),
@@ -266,4 +269,31 @@ test('set-level cardsight matches without a player fall back to ximilar', functi
     $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg')])
         ->assertCreated()
         ->assertJsonPath('recognition.provider', 'ximilar');
+});
+
+test('scanning works on cardsight alone with ximilar switched off', function () {
+    config(['knuckleball.card_intelligence.recognition_drivers' => ['cardsight'], 'services.ximilar.token' => null]);
+    $this->app->forgetInstance(CardRecognitionService::class);
+    $user = User::factory()->create();
+    fakeCardSight(griffeyCard());
+
+    expect(collect(app(CardRecognitionService::class)->drivers())->map->name()->all())->toBe(['cardsight']);
+
+    Sanctum::actingAs($user);
+    $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg')])
+        ->assertCreated()
+        ->assertJsonPath('recognition.provider', 'cardsight');
+
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'ximilar'));
+});
+
+test('an unrecognized card without a fallback asks for a manual add', function () {
+    config(['knuckleball.card_intelligence.recognition_drivers' => ['cardsight']]);
+    $this->app->forgetInstance(CardRecognitionService::class);
+    Http::fake(['api.cardsight.ai/*' => Http::response(['success' => false, 'detections' => [], 'detectedCount' => 0, 'identifiedCount' => 0])]);
+
+    Sanctum::actingAs(User::factory()->create());
+    $this->postJson(route('api.v1.cards.scan'), ['image' => UploadedFile::fake()->image('card.jpg')])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', "We couldn't identify that card. Try a sharper photo or add it manually.");
 });
