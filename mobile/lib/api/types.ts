@@ -188,6 +188,7 @@ export interface ScanResult {
   pricing: Pricing | null;
   ttm_confidence: TtmConfidence | null;
   set_progress: SetProgress | null;
+  other_copies: number;
   remaining_free_scans: number | null;
 }
 
@@ -265,4 +266,57 @@ export interface ProfileStats {
     completion_percentage: number;
   };
   featured: UserCard[];
+}
+
+export type OfferStatus = 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'completed';
+export type OfferAction = 'accept' | 'decline' | 'withdraw' | 'complete';
+
+export interface Reputation {
+  completed_deals: number;
+  reviews_count: number;
+  average_rating: number | null;
+  label: string;
+}
+
+export interface ChatMessage {
+  id: number;
+  body: string;
+  is_mine: boolean;
+  sender: { id: number; name?: string };
+  created_at: string;
+}
+
+export interface Offer {
+  id: number;
+  type: 'cash' | 'trade';
+  amount: number | null;
+  trade_note: string | null;
+  summary: string;
+  status: OfferStatus;
+  from_me: boolean;
+  to_me: boolean;
+  from?: { id: number; name: string; handle: string };
+  created_at: string;
+  my_review?: { rating: number; comment: string | null } | null;
+}
+
+export interface ConversationSummary {
+  id: number;
+  i_own_card: boolean;
+  other: { id: number; name: string; handle: string; profile_photo_url: string; reputation: Reputation } | null;
+  card?: UserCard | null;
+  provenance?: { postal_mail_id: number; returned_date: string } | null;
+  latest_message?: ChatMessage | null;
+  unread_count: number;
+  last_message_at: string | null;
+}
+
+export interface ConversationDetail extends ConversationSummary {
+  messages: ChatMessage[];
+  offers: Offer[];
+}
+
+export interface DuplicateGroup {
+  keep: UserCard;
+  spares: UserCard[];
 }

@@ -16,9 +16,12 @@ export function ScanFeedRow({ item, onRetry }: { item: ScanItem; onRetry: (id: s
       <View style={styles.body}>
         {item.status === 'done' && card ? (
           <>
-            <Text numberOfLines={1} style={styles.player}>
-              {card.player_name}
-            </Text>
+            <View style={styles.nameRow}>
+              <Text numberOfLines={1} style={[styles.player, styles.flexShrink]}>
+                {card.player_name}
+              </Text>
+              {result.other_copies > 0 && <Text style={styles.duplicate}>Duplicate · you have {result.other_copies + 1}</Text>}
+            </View>
             <Text numberOfLines={1} style={styles.meta}>
               {card.set_label ?? 'No set match'}
               {card.card_number ? ` #${card.card_number}` : ''}
@@ -61,6 +64,9 @@ const styles = StyleSheet.create({
   thumb: { width: 40, height: 56, borderRadius: 4, backgroundColor: '#1F2937' },
   body: { flex: 1, minWidth: 0 },
   player: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  flexShrink: { flexShrink: 1 },
+  duplicate: { fontSize: 10, fontWeight: '700', color: '#1E3A8A', backgroundColor: '#BFDBFE', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, overflow: 'hidden' },
   meta: { color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 1 },
   trailing: { alignItems: 'flex-end', justifyContent: 'center', minWidth: 60 },
   retry: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.15)' },

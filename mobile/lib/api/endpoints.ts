@@ -1,6 +1,12 @@
 import { buildUrl, request } from './client';
 import type {
+  ChatMessage,
   CollectionFilters,
+  ConversationDetail,
+  ConversationSummary,
+  DuplicateGroup,
+  Offer,
+  OfferAction,
   CollectionPage,
   LoginResponse,
   MostLikelyReturn,
@@ -56,6 +62,24 @@ export const collection = {
     request<{ data: UserCard }>(`/collection/${id}`, { method: 'PATCH', body: changes }).then((response) => response.data),
   remove: (id: number) => request<void>(`/collection/${id}`, { method: 'DELETE' }),
   exportUrl: () => buildUrl('/collection/export.csv'),
+  duplicates: () => request<{ data: DuplicateGroup[] }>('/collection/duplicates').then((response) => response.data),
+  listDuplicates: () => request<{ listed: number }>('/collection/duplicates/list', { method: 'POST' }).then((response) => response.listed),
+};
+
+export const conversations = {
+  list: () =>
+    request<Paginated<ConversationSummary> & { meta: { unread_conversations: number } }>('/conversations'),
+  startAboutCard: (userCardId: number) =>
+    request<{ data: ConversationSummary }>('/conversations', { method: 'POST', body: { user_card_id: userCardId } }).then((response) => response.data),
+  show: (id: number) => request<{ data: ConversationDetail }>(`/conversations/${id}`).then((response) => response.data),
+  send: (id: number, body: string) =>
+    request<{ data: ChatMessage }>(`/conversations/${id}/messages`, { method: 'POST', body: { body } }).then((response) => response.data),
+  offer: (id: number, offer: { type: 'cash' | 'trade'; amount?: number | null; trade_note?: string | null }) =>
+    request<{ data: Offer }>(`/conversations/${id}/offers`, { method: 'POST', body: offer }).then((response) => response.data),
+  respond: (offerId: number, action: OfferAction) =>
+    request<{ data: Offer }>(`/offers/${offerId}/${action}`, { method: 'POST' }).then((response) => response.data),
+  review: (offerId: number, rating: number, comment?: string) =>
+    request<{ data: { id: number; rating: number } }>(`/offers/${offerId}/review`, { method: 'POST', body: { rating, comment: comment ?? null } }),
 };
 
 export const sets = {

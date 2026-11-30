@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { CollectionCardRow } from '@/components/collection/CollectionCardRow';
 import { ListingSheet } from '@/components/collection/ListingSheet';
@@ -10,6 +10,7 @@ import { TrackedSetRow } from '@/components/collection/TrackedSetRow';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { Text } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
 import { api } from '@/lib/api';
 import { API_URL } from '@/lib/config';
@@ -44,6 +45,21 @@ export default function CollectionScreen() {
   const { cards, locations, loading, load, advance, toggleForSale, unlist, saveListing, listingCard, editListing, closeListing } = useCollection(filters);
 
   const [sets, setSets] = useState<TrackedSet[]>([]);
+  const [spareCount, setSpareCount] = useState(0);
+
+  const loadDuplicates = useCallback(() => {
+    api.collection
+      .duplicates()
+      .then((groups) => setSpareCount(groups.reduce((total, group) => total + group.spares.filter((card) => !card.is_for_sale_or_trade).length, 0)))
+      .catch(() => undefined);
+  }, []);
+
+  async function listDuplicates() {
+    const listed = await api.collection.listDuplicates();
+    setSpareCount(0);
+    Alert.alert('Listed for trade', `${listed} duplicate ${listed === 1 ? 'card is' : 'cards are'} now open to trades. Your best copy of each stays in your collection.`);
+    load();
+  }
   const [packScope, setPackScope] = useState<'mine' | 'browse'>('mine');
   const [packs, setPacks] = useState<Pack[]>([]);
   const [secondaryLoading, setSecondaryLoading] = useState(false);
@@ -62,10 +78,11 @@ export default function CollectionScreen() {
     useCallback(() => {
       if (view === 'cards') {
         load();
+        loadDuplicates();
       } else {
         loadSecondary();
       }
-    }, [load, loadSecondary, view]),
+    }, [load, loadDuplicates, loadSecondary, view]),
   );
 
   return (
@@ -89,6 +106,19 @@ export default function CollectionScreen() {
           refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
           ListHeaderComponent={
             <View>
+              {spareCount > 0 && (
+                <View style={styles.duplicates}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.duplicatesTitle}>
+                      You have {spareCount} duplicate {spareCount === 1 ? 'card' : 'cards'}
+                    </Text>
+                    <Text style={styles.duplicatesText}>List the extras for trade. We keep your best copy of each.</Text>
+                  </View>
+                  <Pressable accessibilityRole="button" style={styles.duplicatesButton} onPress={listDuplicates}>
+                    <Text style={styles.duplicatesButtonText}>List extras</Text>
+                  </Pressable>
+                </View>
+              )}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
                 {CARD_FILTERS.map((filter) => (
                   <Chip key={filter.value} label={filter.label} active={cardFilter === filter.value} onPress={() => setCardFilter(filter.value)} />
@@ -147,5 +177,10 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.canvas },
   controls: { padding: 12, backgroundColor: Brand.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.border },
   chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 10 },
+  duplicates: { flexDirection: 'row', alignItems: 'center', gap: 10, margin: 12, marginBottom: 0, padding: 12, borderRadius: 12, backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#DBEAFE' },
+  duplicatesTitle: { fontSize: 14, fontWeight: '700', color: '#1E3A8A' },
+  duplicatesText: { fontSize: 12, color: '#1D4ED8', marginTop: 2 },
+  duplicatesButton: { backgroundColor: '#2563EB', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  duplicatesButtonText: { color: '#fff', fontWeight: '700', fontSize: 13 },
   packChips: { paddingHorizontal: 0, paddingBottom: 0, paddingTop: 12 },
 });

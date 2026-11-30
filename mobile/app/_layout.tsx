@@ -7,6 +7,7 @@ import 'react-native-reanimated';
 import { brandFontFiles } from '@/assets/fonts/brand';
 import { Brand } from '@/constants/Colors';
 import { Fonts } from '@/constants/Fonts';
+import { useNotificationRouting } from '@/lib/push';
 import { loadWebFonts } from '@/lib/webFonts';
 import { AuthProvider, useAuth } from '@/lib/auth/AuthContext';
 
@@ -57,6 +58,8 @@ function RootLayoutNav() {
     }
   }, [status]);
 
+  useNotificationRouting(status === 'signedIn');
+
   if (status === 'loading') {
     return null;
   }
@@ -68,6 +71,8 @@ function RootLayoutNav() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="sets/[id]" options={{ title: 'Set Checklist' }} />
           <Stack.Screen name="packs/[id]" options={{ title: 'Pack' }} />
+          <Stack.Screen name="messages/index" options={{ title: 'Messages' }} />
+          <Stack.Screen name="messages/[id]" options={{ title: 'Messages' }} />
         </Stack.Protected>
         <Stack.Protected guard={status !== 'signedIn'}>
           <Stack.Screen name="login" options={{ headerShown: false }} />

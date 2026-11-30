@@ -232,6 +232,7 @@ test('the messages api supports the whole flow', function () {
     $conversationId = $this->postJson(route('api.v1.conversations.store'), ['user_card_id' => $card->id])
         ->assertCreated()
         ->assertJsonPath('data.other.id', $card->user_id)
+        ->assertJsonPath('data.i_own_card', false)
         ->json('data.id');
 
     $this->postJson(route('api.v1.conversations.messages.store', $conversationId), ['body' => 'Hi!'])

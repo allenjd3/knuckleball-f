@@ -1,4 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
 import { FlatList, Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -39,6 +40,16 @@ export default function ProfileScreen() {
   const params = useLocalSearchParams<{ upgrade?: string }>();
   const [tab, setTab] = useState<ProfileTab>('stats');
   const [upgradeOpened, setShowUpgrade] = useState(false);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      api.conversations
+        .list()
+        .then((page) => setUnreadMessages(page.meta.unread_conversations))
+        .catch(() => undefined);
+    }, []),
+  );
   const showUpgrade = upgradeOpened || params.upgrade === '1';
 
   if (!user) return null;
@@ -59,9 +70,23 @@ export default function ProfileScreen() {
             {!user.is_pro && user.remaining_free_scans !== null ? ` · ${user.remaining_free_scans}/${user.free_scan_limit} free scans left` : ''}
           </Text>
         </View>
-        <Pressable accessibilityRole="button" onPress={signOut}>
-          <Text style={styles.signOut}>Sign out</Text>
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={unreadMessages ? `Messages, ${unreadMessages} unread` : 'Messages'}
+            onPress={() => router.push('/messages')}
+            style={styles.messagesButton}>
+            <SymbolView name={{ ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' }} tintColor={Brand.ink} size={22} />
+            {unreadMessages > 0 && (
+              <View style={styles.unreadDot}>
+                <Text style={styles.unreadDotText}>{unreadMessages}</Text>
+              </View>
+            )}
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={signOut}>
+            <Text style={styles.signOut}>Sign out</Text>
+          </Pressable>
+        </View>
       </View>
 
       {!user.is_pro && !showUpgrade && (
@@ -302,6 +327,10 @@ const styles = StyleSheet.create({
   proBadge: { backgroundColor: Brand.red, color: '#fff', fontWeight: '900', fontSize: 10, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
   handle: { fontSize: 12, color: Brand.muted, marginTop: 2 },
   signOut: { color: Brand.muted, fontSize: 13 },
+  headerActions: { alignItems: 'flex-end', gap: 8 },
+  messagesButton: { padding: 4 },
+  unreadDot: { position: 'absolute', top: -4, right: -6, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: Brand.red, alignItems: 'center', justifyContent: 'center' },
+  unreadDotText: { color: '#fff', fontSize: 10, fontWeight: '700' },
   upgradeBanner: { backgroundColor: Brand.red, paddingVertical: 10, alignItems: 'center' },
   upgradeBannerText: { color: '#fff', fontWeight: '800' },
   tabBar: { flexGrow: 0, backgroundColor: Brand.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.border },
