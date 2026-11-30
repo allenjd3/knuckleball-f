@@ -63,7 +63,7 @@ class ConversationController extends Controller
             'data' => [
                 ...ConversationResource::make($conversation)->resolve($request),
                 'messages' => MessageResource::collection($conversation->messages()->with('user')->oldest()->get())->resolve($request),
-                'offers' => OfferResource::collection($conversation->offers()->with('fromUser')->oldest()->get())->resolve($request),
+                'offers' => OfferResource::collection($conversation->offers()->with(['fromUser', 'reviews'])->oldest()->get())->resolve($request),
             ],
         ]);
     }
@@ -86,6 +86,20 @@ class ConversationController extends Controller
         );
 
         return OfferResource::make($offer->load('fromUser'))->response()->setStatusCode(201);
+    }
+
+    public function review(Request $request, Offer $offer): JsonResponse
+    {
+        Gate::authorize('view', $offer->conversation);
+
+        $data = $request->validate([
+            'rating' => ['required', 'integer', 'between:1,5'],
+            'comment' => ['nullable', 'string', 'max:500'],
+        ], ['rating.required' => 'Choose a rating from 1 to 5.']);
+
+        $review = $this->marketplace->review($offer, $request->user(), (int) $data['rating'], $data['comment'] ?? null);
+
+        return response()->json(['data' => ['id' => $review->id, 'rating' => $review->rating, 'comment' => $review->comment]], 201);
     }
 
     public function respond(Request $request, Offer $offer, string $action): OfferResource

@@ -6,7 +6,10 @@
         <div class="min-w-0">
             <h1 class="text-xl font-bold text-gray-900 truncate">{{ $this->other?->name ?? 'Member' }}</h1>
             @if ($this->other)
-                <a href="{{ $this->other->path() }}" class="text-xs text-gray-500 hover:underline">{{ '@' . $this->other->handle }}</a>
+                <p class="text-xs text-gray-500">
+                    <a href="{{ $this->other->path() }}" class="hover:underline">{{ '@' . $this->other->handle }}</a>
+                    · {{ $this->otherReputation->label() }}
+                </p>
             @endif
         </div>
     </div>
@@ -27,6 +30,11 @@
                     {{ $this->card->setLabel() ?? 'Card' }}@if ($this->card->card_number) #{{ $this->card->card_number }}@endif
                     · <span class="inline-block rounded-full px-1.5 py-0.5 text-[10px] font-semibold {{ $this->card->ttm_status->badgeClasses() }}">{{ $this->card->ttm_status->label() }}</span>
                 </p>
+                @if ($this->provenance)
+                    <a href="{{ route('returns.show', $this->provenance) }}" class="inline-flex items-center gap-1 text-[11px] font-semibold text-green-700 hover:underline mt-0.5">
+                        <x-heroicon-s-check-badge class="size-3.5" /> TTM return logged {{ $this->provenance->returned_date->format('M j, Y') }}
+                    </a>
+                @endif
             </div>
             <div class="text-right shrink-0">
                 @if ($this->card->is_for_sale_or_trade)
@@ -109,6 +117,33 @@
                             <p class="text-xs text-gray-500">Accepted. Share your shipping address below; the seller will mark it shipped.</p>
                         @endif
                     </div>
+                    @if ($offer->status->value === 'completed')
+                        @php $myReview = $offer->reviews->firstWhere('reviewer_id', auth()->id()); $theirReview = $offer->reviews->firstWhere('reviewer_id', '!=', auth()->id()); @endphp
+                        <div class="mt-3 pt-3 border-t border-gray-100 space-y-2">
+                            @if ($theirReview)
+                                <p class="text-xs text-gray-600"><span class="font-semibold">{{ $this->other?->name }} rated you {{ $theirReview->rating }}/5</span>@if ($theirReview->comment): "{{ $theirReview->comment }}"@endif</p>
+                            @endif
+                            @if ($myReview)
+                                <p class="text-xs text-gray-600"><span class="font-semibold">You rated this deal {{ $myReview->rating }}/5</span>@if ($myReview->comment): "{{ $myReview->comment }}"@endif</p>
+                            @else
+                                <form wire:submit="review({{ $offer->id }})" class="space-y-2">
+                                    <p class="text-xs font-semibold text-gray-600">How did it go with {{ $this->other?->name }}?</p>
+                                    <div class="flex gap-1" role="radiogroup" aria-label="Rating">
+                                        @foreach (range(1, 5) as $stars)
+                                            <button type="button" wire:click="$set('reviewRatings.{{ $offer->id }}', {{ $stars }})" role="radio"
+                                                    aria-checked="{{ ($reviewRatings[$offer->id] ?? 0) == $stars ? 'true' : 'false' }}" aria-label="{{ $stars }} out of 5"
+                                                    class="{{ ($reviewRatings[$offer->id] ?? 0) >= $stars ? 'text-amber-400' : 'text-gray-300 hover:text-amber-300' }}">
+                                                <x-heroicon-s-star class="size-6" />
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                    @error("reviewRatings.{$offer->id}") <p class="text-xs text-red-600">{{ $message }}</p> @enderror
+                                    <input type="text" wire:model="reviewComments.{{ $offer->id }}" maxlength="500" placeholder="Optional comment" class="w-full rounded-lg border-gray-300 text-sm" />
+                                    <button type="submit" class="px-3 py-1.5 text-xs font-semibold text-white rounded-lg" style="background-color:#D93C3F;">Leave review</button>
+                                </form>
+                            @endif
+                        </div>
+                    @endif
                 </div>
             @endif
         @empty

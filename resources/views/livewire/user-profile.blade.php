@@ -29,6 +29,10 @@
                     <span class="font-semibold">{{ $this->user->following_count }}</span> Following
                 </button>
             </div>
+            @php $reputation = $this->user->marketplaceReputation(); @endphp
+            @if ($reputation->completedDeals > 0)
+                <p class="text-xs text-gray-500 mt-1">Marketplace: {{ $reputation->label() }}</p>
+            @endif
             @if ($this->user->bio)
                 <p class="mt-2 text-gray-700 text-sm max-w-md">{{ $this->user->bio }}</p>
             @endif

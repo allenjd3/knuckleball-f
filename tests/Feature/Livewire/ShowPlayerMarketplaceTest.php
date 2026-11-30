@@ -17,7 +17,7 @@ test('the player page lists cards pro members have up for sale or trade', functi
     UserCard::factory()->for($pro)->create(['player_id' => $player->id]);
     UserCard::factory()->for($pro)->forSale()->create();
 
-    Livewire::test(ShowPlayer::class, ['player' => $player])
+    Livewire::actingAs(User::factory()->create())->test(ShowPlayer::class, ['player' => $player])
         ->assertSee('Available from Members')
         ->assertSee('$20.00')
         ->assertSee('Message @' . $pro->handle)
@@ -72,4 +72,13 @@ test('my own listings are not shown under available from members', function () {
 
     expect($component->get('cardsAvailableFromMembers')->pluck('id')->all())->toBe([$theirs->id]);
     $component->assertDontSee('Message @' . $me->handle);
+});
+
+test('guests are asked to log in before messaging a seller', function () {
+    $player = Player::factory()->published()->create();
+    $pro = User::factory()->create(['pro_expires_at' => now()->addMonth()]);
+    UserCard::factory()->for($pro)->forSale()->create(['player_id' => $player->id]);
+
+    Livewire::test(ShowPlayer::class, ['player' => $player])
+        ->assertSee('Log in to message @' . $pro->handle);
 });

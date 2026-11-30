@@ -26,7 +26,13 @@ class ConversationResource extends JsonResource
                 'name' => $other->name,
                 'handle' => $other->handle,
                 'profile_photo_url' => $other->profile_photo_url,
+                'reputation' => $other->marketplaceReputation()->toArray(),
             ] : null,
+            'provenance' => $this->whenLoaded('userCard', function () {
+                $return = $this->userCard?->provenanceReturn();
+
+                return $return ? ['postal_mail_id' => $return->id, 'returned_date' => $return->returned_date->toDateString()] : null;
+            }),
             'card' => $this->whenLoaded('userCard', fn () => $this->userCard ? UserCardResource::make($this->userCard)->resolve($request) : null),
             'latest_message' => $this->whenLoaded('latestMessage', fn () => $this->latestMessage ? MessageResource::make($this->latestMessage)->resolve($request) : null),
             'unread_count' => $this->unreadCountFor($user),

@@ -31,6 +31,7 @@ class OfferResource extends JsonResource
             'created_at' => $this->created_at?->toIso8601String(),
             'responded_at' => $this->responded_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->toIso8601String(),
+            'my_review' => $this->whenLoaded('reviews', fn () => $this->reviews->firstWhere('reviewer_id', $userId)?->only(['rating', 'comment'])),
         ];
     }
 }

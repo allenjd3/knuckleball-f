@@ -3,8 +3,10 @@
 namespace App\Models;
 
 use App\Enums\EntitlementSource;
+use App\Enums\OfferStatus;
 use App\Enums\Role;
 use App\Enums\TtmStatus;
+use App\Services\Data\MarketplaceReputation;
 use App\Traits\HasProfilePhoto;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -107,6 +109,27 @@ class User extends Authenticatable implements FilamentUser
                     ->whereNull('conversation_participants.last_read_at')
                     ->orWhereColumn('messages.created_at', '>', 'conversation_participants.last_read_at')))
             ->count();
+    }
+
+    public function tradeReviewsReceived(): HasMany
+    {
+        return $this->hasMany(TradeReview::class, 'reviewee_id');
+    }
+
+    public function marketplaceReputation(): MarketplaceReputation
+    {
+        $completedDeals = Offer::query()
+            ->where('status', OfferStatus::Completed->value)
+            ->where(fn (Builder $query) => $query->where('from_user_id', $this->id)->orWhere('to_user_id', $this->id))
+            ->count();
+
+        $reviews = $this->tradeReviewsReceived()->selectRaw('count(*) as total, avg(rating) as average')->first();
+
+        return new MarketplaceReputation(
+            completedDeals: $completedDeals,
+            reviewsCount: (int) $reviews->total,
+            averageRating: $reviews->average !== null ? round((float) $reviews->average, 1) : null,
+        );
     }
 
     public function trackedSets(): HasMany

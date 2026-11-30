@@ -9,6 +9,7 @@ use App\Jobs\SendExpoPushJob;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Offer;
+use App\Models\TradeReview;
 use App\Models\User;
 use App\Models\UserCard;
 use App\Notifications\MarketplaceMessageReceived;
@@ -184,6 +185,35 @@ class MarketplaceService
         $this->notifyOffer($offer, $offer->fromUser, "{$seller->name} marked your deal as shipped");
 
         return $offer;
+    }
+
+    /**
+     * Rate the other member once a deal is completed. One review per member per deal.
+     */
+    public function review(Offer $offer, User $reviewer, int $rating, ?string $comment): TradeReview
+    {
+        $counterparty = $offer->counterparty($reviewer);
+
+        if (! $counterparty) {
+            throw new MarketplaceException('Only the members in this deal can review it.');
+        }
+
+        $this->ensureStatus($offer, OfferStatus::Completed);
+
+        if ($rating < 1 || $rating > 5) {
+            throw new MarketplaceException('Choose a rating from 1 to 5.');
+        }
+
+        if ($offer->reviews()->where('reviewer_id', $reviewer->id)->exists()) {
+            throw new MarketplaceException("You've already reviewed this deal.");
+        }
+
+        return $offer->reviews()->create([
+            'reviewer_id' => $reviewer->id,
+            'reviewee_id' => $counterparty->id,
+            'rating' => $rating,
+            'comment' => filled($comment) ? trim((string) $comment) : null,
+        ]);
     }
 
     private function findOrCreate(User $starter, User $other, ?UserCard $card): Conversation

@@ -31,6 +31,16 @@ class ShowConversation extends Component
 
     public string $error = '';
 
+    /**
+     * @var array<int, int> offer id => star rating being written
+     */
+    public array $reviewRatings = [];
+
+    /**
+     * @var array<int, string>
+     */
+    public array $reviewComments = [];
+
     public function mount(Conversation $conversation): void
     {
         Gate::authorize('view', $conversation);
@@ -74,7 +84,7 @@ class ShowConversation extends Component
         $messages = $this->conversation->messages()->with('user')->get()
             ->map(fn ($message) => ['kind' => 'message', 'at' => $message->created_at, 'item' => $message]);
 
-        $offers = $this->conversation->offers()->with(['fromUser', 'toUser'])->get()
+        $offers = $this->conversation->offers()->with(['fromUser', 'toUser', 'reviews'])->get()
             ->map(fn ($offer) => ['kind' => 'offer', 'at' => $offer->created_at, 'item' => $offer]);
 
         return $messages->concat($offers)->sortBy(fn ($entry) => [$entry['at']->getTimestamp(), $entry['kind'] === 'offer' ? 1 : 0])->values();
@@ -124,6 +134,35 @@ class ShowConversation extends Component
             'complete' => $marketplace->complete($offer, $user),
             default => throw new MarketplaceException('Unknown action.'),
         });
+    }
+
+    public function review(int $offerId, MarketplaceService $marketplace): void
+    {
+        $this->validate([
+            "reviewRatings.{$offerId}" => ['required', 'integer', 'between:1,5'],
+            "reviewComments.{$offerId}" => ['nullable', 'string', 'max:500'],
+        ], ["reviewRatings.{$offerId}.required" => 'Choose a rating from 1 to 5.']);
+
+        $offer = $this->conversation->offers()->findOrFail($offerId);
+
+        $this->attempt(fn () => $marketplace->review(
+            $offer,
+            auth()->user(),
+            (int) $this->reviewRatings[$offerId],
+            $this->reviewComments[$offerId] ?? null,
+        ));
+    }
+
+    #[Computed]
+    public function otherReputation()
+    {
+        return $this->other?->marketplaceReputation();
+    }
+
+    #[Computed]
+    public function provenance()
+    {
+        return $this->card?->provenanceReturn();
     }
 
     public function render()

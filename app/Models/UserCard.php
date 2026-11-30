@@ -67,6 +67,25 @@ class UserCard extends Model
         ])));
     }
 
+    /**
+     * The owner's own logged TTM return of this player, if the card is signed.
+     * Proves the autograph came back through the mail to this member.
+     */
+    public function provenanceReturn(): ?PostalMail
+    {
+        if ($this->ttm_status !== TtmStatus::Signed || ! $this->player_id) {
+            return null;
+        }
+
+        return PostalMail::query()
+            ->where('user_id', $this->user_id)
+            ->where('is_failed', false)
+            ->whereNotNull('returned_date')
+            ->whereHas('signer', fn (Builder $query) => $query->where('signable_type', 'player')->where('signable_id', $this->player_id))
+            ->latest('returned_date')
+            ->first();
+    }
+
     public function frontImageUrl(): ?string
     {
         return $this->front_image_path ? Storage::url($this->front_image_path) : null;

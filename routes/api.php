@@ -56,6 +56,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('conversations/{conversation}', [ConversationController::class, 'show'])->name('conversations.show');
         Route::post('conversations/{conversation}/messages', [ConversationController::class, 'sendMessage'])->middleware('throttle:60,1')->name('conversations.messages.store');
         Route::post('conversations/{conversation}/offers', [ConversationController::class, 'makeOffer'])->middleware('throttle:30,1')->name('conversations.offers.store');
+        Route::post('offers/{offer}/review', [ConversationController::class, 'review'])->name('offers.review');
         Route::post('offers/{offer}/{action}', [ConversationController::class, 'respond'])
             ->whereIn('action', ['accept', 'decline', 'withdraw', 'complete'])
             ->name('offers.respond');

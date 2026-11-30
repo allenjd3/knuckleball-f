@@ -237,6 +237,11 @@
                                 <span class="inline-block rounded-full px-1.5 py-0.5 text-[10px] font-semibold {{ $listing->ttm_status->badgeClasses() }}">{{ $listing->ttm_status->label() }}</span>
                                 @if ($listing->trade_sale_note) · {{ $listing->trade_sale_note }} @endif
                             </p>
+                            @if ($provenance = $listing->provenanceReturn())
+                                <a href="{{ route('returns.show', $provenance) }}" class="inline-flex items-center gap-1 text-[11px] font-semibold text-green-700 hover:underline">
+                                    <x-heroicon-s-check-badge class="size-3.5" /> TTM return logged {{ $provenance->returned_date->format('M j, Y') }}
+                                </a>
+                            @endif
                         </div>
                         <div class="text-right shrink-0">
                             <p class="text-sm font-bold">{{ $listing->asking_price ? '$' . number_format((float) $listing->asking_price, 2) : 'Trade' }}</p>
@@ -244,6 +249,7 @@
                                 <button type="button" wire:click="messageSeller({{ $listing->id }})" class="text-xs font-semibold text-[#CB504B] hover:underline">
                                     Message {{ '@' . $listing->user->handle }} →
                                 </button>
+                                <p class="text-[11px] text-gray-400">{{ $listing->user->marketplaceReputation()->label() }}</p>
                             @else
                                 <a href="{{ route('login') }}" class="text-xs font-semibold text-[#CB504B] hover:underline">
                                     Log in to message {{ '@' . $listing->user->handle }} →
