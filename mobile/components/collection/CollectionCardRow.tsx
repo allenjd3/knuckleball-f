@@ -1,4 +1,4 @@
-import { Image, StyleSheet, Switch, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { StatusPill } from '@/components/ui/StatusPill';
 import { Text } from '@/components/ui/Text';
@@ -21,10 +21,12 @@ export function CollectionCardRow({
   card,
   onAdvance,
   onToggleForSale,
+  onEditListing,
 }: {
   card: UserCard;
   onAdvance?: (card: UserCard) => void;
   onToggleForSale?: (card: UserCard, value: boolean) => void;
+  onEditListing?: (card: UserCard) => void;
 }) {
   return (
     <View style={styles.row}>
@@ -42,8 +44,22 @@ export function CollectionCardRow({
         </Text>
         <Text numberOfLines={1} style={styles.meta}>
           {card.storage_location ? `${card.storage_location} · ` : ''}Raw {money(card.estimated_raw_value)}
-          {card.is_for_sale_or_trade && card.asking_price != null ? ` · Asking ${money(card.asking_price)}` : ''}
         </Text>
+        {card.is_for_sale_or_trade && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Edit sale or trade listing"
+            disabled={!onEditListing}
+            onPress={() => onEditListing?.(card)}
+            style={styles.listing}>
+            <Text style={styles.listingPrice}>{card.asking_price != null ? money(card.asking_price) : 'For Trade'}</Text>
+            {card.trade_sale_note ? (
+              <Text style={styles.listingNote} numberOfLines={1}>
+                {card.trade_sale_note}
+              </Text>
+            ) : null}
+          </Pressable>
+        )}
       </View>
       <View style={styles.actions}>
         <StatusPill status={card.ttm_status} onPress={onAdvance && card.ttm_status !== 'signed' ? () => onAdvance(card) : undefined} />
@@ -72,6 +88,9 @@ const styles = StyleSheet.create({
   name: { fontWeight: '700', fontSize: 14, color: Brand.ink },
   meta: { fontSize: 12, color: Brand.muted, marginTop: 1 },
   actions: { alignItems: 'flex-end', gap: 4 },
+  listing: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, alignSelf: 'flex-start', maxWidth: '100%' },
+  listingPrice: { fontSize: 11, fontWeight: '700', color: '#1E40AF', backgroundColor: '#DBEAFE', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
+  listingNote: { flexShrink: 1, fontSize: 11, color: Brand.muted },
   saleToggle: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   saleLabel: { fontSize: 10, color: Brand.muted },
   switch: { transform: [{ scale: 0.75 }] },

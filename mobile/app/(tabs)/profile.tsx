@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { FlatList, Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { CollectionCardRow } from '@/components/collection/CollectionCardRow';
+import { ListingSheet } from '@/components/collection/ListingSheet';
 import { PackGrid } from '@/components/collection/PackGrid';
 import { TrackedSetRow } from '@/components/collection/TrackedSetRow';
 import { UpgradeCard } from '@/components/profile/UpgradeCard';
@@ -206,7 +207,7 @@ function StatsPanel() {
 }
 
 function CollectionPanel() {
-  const { cards, loading, load, advance, toggleForSale } = useCollection(NO_FILTERS);
+  const { cards, loading, load, advance, toggleForSale, unlist, saveListing, listingCard, editListing, closeListing } = useCollection(NO_FILTERS);
   const [sets, setSets] = useState<TrackedSet[]>([]);
 
   useFocusEffect(
@@ -217,27 +218,30 @@ function CollectionPanel() {
   );
 
   return (
-    <FlatList
-      data={cards}
-      keyExtractor={(card) => String(card.id)}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
-      ListHeaderComponent={
-        <View>
-          <View style={styles.collectionHeader}>
-            <Text style={styles.sectionTitle}>My Sets</Text>
-            <Pressable accessibilityRole="button" onPress={() => WebBrowser.openBrowserAsync(`${API_URL}/collection/export.csv`)}>
-              <Text style={styles.link}>Export CSV</Text>
-            </Pressable>
+    <>
+      <FlatList
+        data={cards}
+        keyExtractor={(card) => String(card.id)}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
+        ListHeaderComponent={
+          <View>
+            <View style={styles.collectionHeader}>
+              <Text style={styles.sectionTitle}>My Sets</Text>
+              <Pressable accessibilityRole="button" onPress={() => WebBrowser.openBrowserAsync(`${API_URL}/collection/export.csv`)}>
+                <Text style={styles.link}>Export CSV</Text>
+              </Pressable>
+            </View>
+            {sets.map((set) => (
+              <TrackedSetRow key={set.id} set={set} />
+            ))}
+            <Text style={[styles.sectionTitle, { marginTop: 18 }]}>All Cards</Text>
           </View>
-          {sets.map((set) => (
-            <TrackedSetRow key={set.id} set={set} />
-          ))}
-          <Text style={[styles.sectionTitle, { marginTop: 18 }]}>All Cards</Text>
-        </View>
-      }
-      renderItem={({ item }) => <CollectionCardRow card={item} onAdvance={advance} onToggleForSale={toggleForSale} />}
-      ListEmptyComponent={!loading ? <EmptyState title="No cards yet." /> : undefined}
-    />
+        }
+        renderItem={({ item }) => <CollectionCardRow card={item} onAdvance={advance} onToggleForSale={toggleForSale} onEditListing={editListing} />}
+        ListEmptyComponent={!loading ? <EmptyState title="No cards yet." /> : undefined}
+      />
+      <ListingSheet card={listingCard} onSave={saveListing} onUnlist={unlist} onClose={closeListing} />
+    </>
   );
 }
 

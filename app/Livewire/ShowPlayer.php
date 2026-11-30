@@ -244,6 +244,7 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
         return UserCard::query()
             ->forSaleOrTrade()
             ->where('player_id', $this->player->id)
+            ->when(auth()->id(), fn ($query, $userId) => $query->where('user_id', '!=', $userId))
             ->whereHas('user', fn ($query) => $query->pro())
             ->with(['user', 'cardSet'])
             ->latest('updated_at')

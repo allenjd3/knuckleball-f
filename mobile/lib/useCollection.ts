@@ -35,10 +35,46 @@ export function useCollection(filters: CollectionFilters) {
     }
   }, []);
 
-  const advance = useCallback((card: UserCard) => patch(card, { ttm_status: nextStatus(card.ttm_status) }), [patch]);
-  const toggleForSale = useCallback((card: UserCard, value: boolean) => patch(card, { is_for_sale_or_trade: value }), [patch]);
+  const [listingCard, setListingCard] = useState<UserCard | null>(null);
 
-  return { cards, locations, loading, load, advance, toggleForSale };
+  const advance = useCallback((card: UserCard) => patch(card, { ttm_status: nextStatus(card.ttm_status) }), [patch]);
+
+  const unlist = useCallback(
+    (card: UserCard) => patch(card, { is_for_sale_or_trade: false, asking_price: null, trade_sale_note: null }),
+    [patch],
+  );
+
+  /** Switching a card on opens the listing sheet; switching it off unlists it. */
+  const toggleForSale = useCallback(
+    (card: UserCard, value: boolean) => {
+      if (value) {
+        setListingCard(card);
+      } else {
+        unlist(card);
+      }
+    },
+    [unlist],
+  );
+
+  const saveListing = useCallback(
+    (card: UserCard, listing: { asking_price: number | null; trade_sale_note: string | null }) =>
+      patch(card, { is_for_sale_or_trade: true, ...listing }),
+    [patch],
+  );
+
+  return {
+    cards,
+    locations,
+    loading,
+    load,
+    advance,
+    toggleForSale,
+    unlist,
+    saveListing,
+    listingCard,
+    editListing: setListingCard,
+    closeListing: () => setListingCard(null),
+  };
 }
 
 export async function copyPackToProfile(pack: Pack): Promise<Pack | null> {

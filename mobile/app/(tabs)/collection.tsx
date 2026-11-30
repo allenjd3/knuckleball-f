@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { CollectionCardRow } from '@/components/collection/CollectionCardRow';
+import { ListingSheet } from '@/components/collection/ListingSheet';
 import { PackGrid } from '@/components/collection/PackGrid';
 import { TrackedSetRow } from '@/components/collection/TrackedSetRow';
 import { Chip } from '@/components/ui/Chip';
@@ -40,7 +41,7 @@ export default function CollectionScreen() {
     [cardFilter, location],
   );
 
-  const { cards, locations, loading, load, advance, toggleForSale } = useCollection(filters);
+  const { cards, locations, loading, load, advance, toggleForSale, unlist, saveListing, listingCard, editListing, closeListing } = useCollection(filters);
 
   const [sets, setSets] = useState<TrackedSet[]>([]);
   const [packScope, setPackScope] = useState<'mine' | 'browse'>('mine');
@@ -103,10 +104,11 @@ export default function CollectionScreen() {
               )}
             </View>
           }
-          renderItem={({ item }) => <CollectionCardRow card={item} onAdvance={advance} onToggleForSale={toggleForSale} />}
+          renderItem={({ item }) => <CollectionCardRow card={item} onAdvance={advance} onToggleForSale={toggleForSale} onEditListing={editListing} />}
           ListEmptyComponent={!loading ? <EmptyState title="No cards here yet." message="Scan cards on the Scan tab to build your collection." /> : undefined}
         />
       )}
+      <ListingSheet card={listingCard} onSave={saveListing} onUnlist={unlist} onClose={closeListing} />
 
       {view === 'sets' && (
         <FlatList

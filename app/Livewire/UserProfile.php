@@ -28,6 +28,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
@@ -205,12 +206,55 @@ class UserProfile extends Component implements HasActions, HasForms
         $this->refreshCollection();
     }
 
-    public function toggleForSale(int $cardId): void
+    public function listForSaleAction(): Action
     {
-        $card = $this->ownedCard($cardId);
-        $card->update(['is_for_sale_or_trade' => ! $card->is_for_sale_or_trade]);
+        return Action::make('listForSale')
+            ->modalHeading(fn (array $arguments) => $this->user->userCards()->find($arguments['card'] ?? null)?->is_for_sale_or_trade
+                ? 'Edit listing'
+                : 'List for sale or trade')
+            ->modalDescription('Pro members\' listings appear on the player\'s page under "Available from Members".')
+            ->modalWidth('md')
+            ->modalSubmitActionLabel('Save listing')
+            ->fillForm(function (array $arguments) {
+                $card = $this->user->userCards()->find($arguments['card'] ?? null);
 
-        $this->refreshCollection();
+                return [
+                    'is_for_sale_or_trade' => true,
+                    'asking_price' => $card?->asking_price,
+                    'trade_sale_note' => $card?->trade_sale_note,
+                ];
+            })
+            ->schema([
+                Toggle::make('is_for_sale_or_trade')
+                    ->label('Listed for sale or trade')
+                    ->live(),
+                TextInput::make('asking_price')
+                    ->label('Asking price')
+                    ->prefix('$')
+                    ->numeric()
+                    ->minValue(0)
+                    ->maxValue(999999.99)
+                    ->step(0.01)
+                    ->helperText('Leave blank for trade only.')
+                    ->visible(fn (Get $get) => (bool) $get('is_for_sale_or_trade')),
+                TextInput::make('trade_sale_note')
+                    ->label('Note')
+                    ->placeholder('e.g. Open to Orioles trades')
+                    ->maxLength(255)
+                    ->visible(fn (Get $get) => (bool) $get('is_for_sale_or_trade')),
+            ])
+            ->action(function (array $data, array $arguments) {
+                $card = $this->ownedCard((int) ($arguments['card'] ?? 0));
+                $listed = (bool) ($data['is_for_sale_or_trade'] ?? false);
+
+                $card->update([
+                    'is_for_sale_or_trade' => $listed,
+                    'asking_price' => $listed && filled($data['asking_price'] ?? null) ? $data['asking_price'] : null,
+                    'trade_sale_note' => $listed ? ($data['trade_sale_note'] ?? null) : null,
+                ]);
+
+                $this->refreshCollection();
+            });
     }
 
     public function toggleFeatured(int $cardId): void

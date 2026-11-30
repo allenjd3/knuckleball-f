@@ -301,9 +301,9 @@
                                                 class="text-[10px] font-semibold rounded-full px-2 py-0.5 {{ $card->ttm_status->badgeClasses() }}">
                                             {{ $card->ttm_status->label() }}
                                         </button>
-                                        <button type="button" wire:click="toggleForSale({{ $card->id }})"
-                                                title="{{ $card->is_for_sale_or_trade ? 'Remove from sale/trade' : 'Mark for sale/trade' }}"
-                                                class="text-gray-400 hover:text-blue-600">
+                                        <button type="button" wire:click="mountAction('listForSale', { card: {{ $card->id }} })"
+                                                title="{{ $card->is_for_sale_or_trade ? 'Edit sale/trade listing' : 'List for sale/trade' }}"
+                                                class="{{ $card->is_for_sale_or_trade ? 'text-blue-600' : 'text-gray-400 hover:text-blue-600' }}">
                                             <x-heroicon-o-currency-dollar class="size-4" />
                                         </button>
                                         @if ($card->ttm_status === \App\Enums\TtmStatus::Signed)

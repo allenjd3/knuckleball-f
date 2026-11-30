@@ -10,6 +10,7 @@ use App\Models\SetChecklistItem;
 use App\Models\User;
 use App\Models\UserCard;
 use App\Models\UserTrackedSet;
+use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 
 test('the profile shows the activity feed in its own tab alongside the Knuckleball tabs', function () {
@@ -108,8 +109,8 @@ test('owners can advance status, flag for trade and feature cards', function () 
     $component->call('advanceCardStatus', $card->id);
     expect($card->fresh()->ttm_status)->toBe(TtmStatus::Signed);
 
-    $component->call('toggleForSale', $card->id)->call('toggleFeatured', $card->id);
-    expect($card->fresh())->is_for_sale_or_trade->toBeTrue()->is_featured->toBeTrue()
+    $component->call('toggleFeatured', $card->id);
+    expect($card->fresh())->is_featured->toBeTrue()
         ->and($component->get('featuredCards')->pluck('id')->all())->toBe([$card->id]);
 });
 
@@ -199,4 +200,73 @@ test('catalog sets discovered by scanning are not listed as personal set tracker
     CardSet::factory()->catalog()->for($user)->create();
 
     expect(Livewire::test(UserProfile::class, ['user' => $user->slug])->get('sets')->pluck('id')->all())->toBe([$personal->id]);
+});
+
+test('owners can list a card for sale with a price and note, then unlist it', function () {
+    $user = User::factory()->create();
+    $card = UserCard::factory()->for($user)->signed()->create();
+
+    $component = Livewire::actingAs($user)->test(UserProfile::class, ['user' => $user->slug, 'tab' => 'collection']);
+
+    $component->callAction(TestAction::make('listForSale')->arguments(['card' => $card->id]), [
+        'is_for_sale_or_trade' => true,
+        'asking_price' => 45,
+        'trade_sale_note' => 'Open to Orioles trades',
+    ])->assertHasNoActionErrors();
+
+    expect($card->fresh())
+        ->is_for_sale_or_trade->toBeTrue()
+        ->asking_price->toEqual('45.00')
+        ->trade_sale_note->toBe('Open to Orioles trades');
+
+    $component->mountAction(TestAction::make('listForSale')->arguments(['card' => $card->id]))
+        ->assertActionDataSet(['asking_price' => '45.00', 'trade_sale_note' => 'Open to Orioles trades'])
+        ->setActionData(['is_for_sale_or_trade' => false])
+        ->callMountedAction()
+        ->assertHasNoActionErrors();
+
+    expect($card->fresh())
+        ->is_for_sale_or_trade->toBeFalse()
+        ->asking_price->toBeNull()
+        ->trade_sale_note->toBeNull();
+});
+
+test('a blank asking price lists the card as trade only', function () {
+    $user = User::factory()->create();
+    $card = UserCard::factory()->for($user)->create();
+
+    Livewire::actingAs($user)->test(UserProfile::class, ['user' => $user->slug])
+        ->callAction(TestAction::make('listForSale')->arguments(['card' => $card->id]), [
+            'is_for_sale_or_trade' => true,
+            'asking_price' => null,
+            'trade_sale_note' => 'Trade only',
+        ])->assertHasNoActionErrors();
+
+    expect($card->fresh())->is_for_sale_or_trade->toBeTrue()->asking_price->toBeNull();
+});
+
+test('the asking price must be a valid amount', function () {
+    $user = User::factory()->create();
+    $card = UserCard::factory()->for($user)->create();
+
+    Livewire::actingAs($user)->test(UserProfile::class, ['user' => $user->slug])
+        ->callAction(TestAction::make('listForSale')->arguments(['card' => $card->id]), [
+            'is_for_sale_or_trade' => true,
+            'asking_price' => -5,
+        ])->assertHasActionErrors(['asking_price']);
+
+    expect($card->fresh()->is_for_sale_or_trade)->toBeFalse();
+});
+
+test('visitors cannot list someone else\'s card', function () {
+    $card = UserCard::factory()->create();
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(UserProfile::class, ['user' => $card->user->slug])
+        ->callAction(TestAction::make('listForSale')->arguments(['card' => $card->id]), [
+            'is_for_sale_or_trade' => true,
+            'asking_price' => 1,
+        ]);
+
+    expect($card->fresh()->is_for_sale_or_trade)->toBeFalse();
 });

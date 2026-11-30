@@ -60,3 +60,16 @@ test('the in your collection section is hidden without matching cards or when si
     Livewire::test(ShowPlayer::class, ['player' => $player])->assertDontSee('In Your Collection');
     Livewire::actingAs(User::factory()->create())->test(ShowPlayer::class, ['player' => $player])->assertDontSee('In Your Collection');
 });
+
+test('my own listings are not shown under available from members', function () {
+    $player = Player::factory()->published()->create();
+    $me = User::factory()->create(['pro_expires_at' => now()->addMonth()]);
+    $other = User::factory()->create(['pro_expires_at' => now()->addMonth()]);
+    UserCard::factory()->for($me)->forSale(45)->create(['player_id' => $player->id]);
+    $theirs = UserCard::factory()->for($other)->forSale(12)->create(['player_id' => $player->id]);
+
+    $component = Livewire::actingAs($me)->test(ShowPlayer::class, ['player' => $player]);
+
+    expect($component->get('cardsAvailableFromMembers')->pluck('id')->all())->toBe([$theirs->id]);
+    $component->assertDontSee('Message @' . $me->handle);
+});
