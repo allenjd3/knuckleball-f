@@ -7,7 +7,7 @@ import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 import { Brand } from '@/constants/Colors';
 import { Fonts } from '@/constants/Fonts';
 
-const TAB_BAR_HEIGHT = 64;
+const TAB_BAR_HEIGHT = 70;
 const TAB_BAR_GAP = 12;
 
 function TabIcon({ name, color }: { name: SymbolViewProps['name']; color: ColorValue }) {
@@ -34,7 +34,7 @@ export default function TabLayout() {
           bottom,
           height: TAB_BAR_HEIGHT,
           paddingTop: 8,
-          paddingBottom: 8,
+          paddingBottom: 10,
           borderRadius: 24,
           borderTopWidth: 0,
           backgroundColor: Brand.red,
@@ -44,7 +44,8 @@ export default function TabLayout() {
           shadowOffset: { width: 0, height: 6 },
           elevation: 10,
         },
-        tabBarLabelStyle: { fontFamily: Fonts.bodyBold, fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontFamily: Fonts.bodyBold, fontSize: 11, lineHeight: 16, fontWeight: '600' },
+        tabBarIconStyle: { marginBottom: 2 },
         sceneStyle: { paddingBottom: reservedSpace, backgroundColor: Brand.canvas },
         headerShown: useClientOnlyValue(false, true),
         headerTitleStyle: { fontFamily: Fonts.display, fontWeight: '400', letterSpacing: 2 },
