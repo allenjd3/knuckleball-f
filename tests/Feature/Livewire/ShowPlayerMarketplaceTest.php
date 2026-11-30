@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\ShowPlayer;
+use App\Models\CardSet;
 use App\Models\Player;
 use App\Models\User;
 use App\Models\UserCard;
@@ -30,4 +31,32 @@ test('the marketplace module is hidden when nothing is listed', function () {
     $player = Player::factory()->published()->create();
 
     Livewire::test(ShowPlayer::class, ['player' => $player])->assertDontSee('Available from Members');
+});
+
+test('the player page lists the cards of that player in my collection', function () {
+    $player = Player::factory()->published()->create();
+    $me = User::factory()->create();
+    $set = CardSet::factory()->create(['year' => 1989, 'manufacturer' => 'Donruss', 'name' => 'Baseball']);
+
+    $signed = UserCard::factory()->for($me)->signed()->create(['player_id' => $player->id, 'card_set_id' => $set->id, 'card_number' => '33', 'storage_location' => 'Box 2, Row 1']);
+    $unsigned = UserCard::factory()->for($me)->unsigned()->create(['player_id' => $player->id]);
+    UserCard::factory()->for($me)->create();
+    UserCard::factory()->create(['player_id' => $player->id]);
+
+    $component = Livewire::actingAs($me)->test(ShowPlayer::class, ['player' => $player])
+        ->assertSee('In Your Collection')
+        ->assertSee('2 cards')
+        ->assertSeeText('1989 Donruss Baseball #33')
+        ->assertSee('Box 2, Row 1')
+        ->assertSee('Autographed');
+
+    expect($component->get('myCards')->pluck('id')->all())->toBe([$signed->id, $unsigned->id]);
+});
+
+test('the in your collection section is hidden without matching cards or when signed out', function () {
+    $player = Player::factory()->published()->create();
+    UserCard::factory()->create(['player_id' => $player->id]);
+
+    Livewire::test(ShowPlayer::class, ['player' => $player])->assertDontSee('In Your Collection');
+    Livewire::actingAs(User::factory()->create())->test(ShowPlayer::class, ['player' => $player])->assertDontSee('In Your Collection');
 });

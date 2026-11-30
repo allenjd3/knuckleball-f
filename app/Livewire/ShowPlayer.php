@@ -217,6 +217,25 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
     }
 
     /**
+     * The signed-in member's own cards of this player.
+     */
+    #[Computed]
+    public function myCards()
+    {
+        if (! auth()->check()) {
+            return collect();
+        }
+
+        return UserCard::query()
+            ->where('user_id', auth()->id())
+            ->where('player_id', $this->player->id)
+            ->with('cardSet')
+            ->orderByRaw("CASE ttm_status WHEN 'signed' THEN 0 WHEN 'sent' THEN 1 WHEN 'unsigned' THEN 2 ELSE 3 END")
+            ->latest('id')
+            ->get();
+    }
+
+    /**
      * Cards of this player that Pro members have flagged for sale or trade.
      */
     #[Computed]

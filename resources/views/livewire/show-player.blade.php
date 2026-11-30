@@ -174,6 +174,42 @@
             @endif
         </div>
     </div>
+    @if ($this->myCards->isNotEmpty())
+        <section class="mt-8 max-w-3xl mx-auto" aria-labelledby="in-your-collection">
+            <div class="flex items-center justify-between mb-3">
+                <h2 id="in-your-collection" class="text-xs font-bold uppercase tracking-widest text-gray-400">
+                    In Your Collection <span class="text-gray-300">({{ $this->myCards->count() }} {{ Str::plural('card', $this->myCards->count()) }})</span>
+                </h2>
+                <a href="{{ route('users.profile', ['user' => auth()->user(), 'tab' => 'collection']) }}" class="text-xs font-semibold text-[#CB504B] hover:underline">
+                    View collection →
+                </a>
+            </div>
+            <div class="bg-white border border-gray-200 rounded-lg divide-y divide-gray-100 overflow-hidden">
+                @foreach ($this->myCards as $myCard)
+                    <div wire:key="my-card-{{ $myCard->id }}" class="flex items-center gap-3 p-3">
+                        <div class="size-12 shrink-0 rounded-md overflow-hidden bg-gray-100 flex items-center justify-center">
+                            @if ($myCard->frontImageUrl())
+                                <img src="{{ $myCard->frontImageUrl() }}" alt="{{ $myCard->displayName() }} card" class="w-full h-full object-cover" />
+                            @else
+                                <x-heroicon-o-photo class="size-5 text-gray-300" />
+                            @endif
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium truncate">
+                                {{ $myCard->setLabel() ?? 'Card' }}@if ($myCard->card_number) #{{ $myCard->card_number }}@endif
+                                @if ($myCard->parallel !== 'Base')<span class="text-gray-500"> · {{ $myCard->parallel }}</span>@endif
+                            </p>
+                            <p class="text-xs text-gray-500 truncate">
+                                @if ($myCard->storage_location)<x-heroicon-o-archive-box class="size-3 inline -mt-0.5" /> {{ $myCard->storage_location }}@endif
+                                @if ($myCard->is_for_sale_or_trade) · Listed for sale/trade @endif
+                            </p>
+                        </div>
+                        <span class="shrink-0 text-[10px] font-semibold rounded-full px-2 py-0.5 {{ $myCard->ttm_status->badgeClasses() }}">{{ $myCard->ttm_status->label() }}</span>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    @endif
     @if ($this->cardsAvailableFromMembers->isNotEmpty())
         <section class="mt-8 max-w-3xl mx-auto" aria-labelledby="available-from-members">
             <div class="flex items-center justify-between mb-3">
