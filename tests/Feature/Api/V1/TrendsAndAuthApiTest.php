@@ -152,3 +152,11 @@ test('app sign-up is rate limited', function () {
     $this->postJson(route('api.v1.auth.register'), ['name' => 'Sixth', 'email' => 'six@example.com', 'password' => 'a-strong-passphrase-123', 'password_confirmation' => 'a-strong-passphrase-123', 'device_name' => 'iPhone'])
         ->assertTooManyRequests();
 });
+
+test('the default profile photo is a format the app can draw', function () {
+    Sanctum::actingAs(User::factory()->create(['name' => 'James Allen']));
+
+    $photoUrl = $this->getJson(route('api.v1.me'))->assertSuccessful()->json('data.profile_photo_url');
+
+    expect($photoUrl)->toContain('format=png');
+});
