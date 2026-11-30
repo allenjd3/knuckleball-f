@@ -156,7 +156,7 @@ test('visitors can copy a public pack to their profile', function () {
 
     Livewire::actingAs($visitor)
         ->test(UserProfile::class, ['user' => $owner->slug, 'tab' => 'packs'])
-        ->assertSee('Copy Pack to My Profile')
+        ->assertSee('Copy to my profile')
         ->call('copyPack', $pack->id)
         ->assertRedirect();
 

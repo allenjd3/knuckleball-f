@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/ui/Text';
 
 import { Brand } from '@/constants/Colors';
 import type { SetProgress } from '@/lib/api/types';

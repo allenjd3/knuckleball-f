@@ -1,4 +1,5 @@
-import { Image, StyleSheet, Switch, Text, View } from 'react-native';
+import { Image, StyleSheet, Switch, View } from 'react-native';
+import { Text } from '@/components/ui/Text';
 
 import { StatusPill } from '@/components/ui/StatusPill';
 import { Brand } from '@/constants/Colors';

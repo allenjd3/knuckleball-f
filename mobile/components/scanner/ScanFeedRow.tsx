@@ -1,4 +1,5 @@
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/ui/Text';
 
 import { ConfidenceGauge } from '@/components/ui/ConfidenceGauge';
 import { Brand } from '@/constants/Colors';

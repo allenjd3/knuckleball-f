@@ -1,14 +1,16 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
-import { FlatList, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/ui/Text';
 
 import { CollectionCardRow } from '@/components/collection/CollectionCardRow';
-import { PackRow } from '@/components/collection/PackRow';
+import { PackGrid } from '@/components/collection/PackGrid';
 import { TrackedSetRow } from '@/components/collection/TrackedSetRow';
 import { UpgradeCard } from '@/components/profile/UpgradeCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Brand } from '@/constants/Colors';
+import { Fonts } from '@/constants/Fonts';
 import { api } from '@/lib/api';
 import type { Pack, PostalMail, ProfileStats, TrackedSet } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/AuthContext';
@@ -259,12 +261,12 @@ function PacksPanel() {
   );
 
   return (
-    <FlatList
-      data={packs}
-      keyExtractor={(pack) => String(pack.id)}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
-      renderItem={({ item }) => <PackRow pack={item} />}
-      ListEmptyComponent={!loading ? <EmptyState title="No packs yet." message="Browse community packs on the Collection tab and copy them here." /> : undefined}
+    <PackGrid
+      packs={packs}
+      loading={loading}
+      onRefresh={load}
+      action={{ label: 'Manage', onPress: () => WebBrowser.openBrowserAsync(`${API_URL}/packs`) }}
+      empty={<EmptyState title="No packs yet." message="Browse community packs on the Collection tab and copy them here." />}
     />
   );
 }
@@ -292,7 +294,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, backgroundColor: Brand.surface },
   avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#F3F4F6' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  name: { fontSize: 18, fontWeight: '800', color: Brand.ink, flexShrink: 1 },
+  name: { fontSize: 20, fontFamily: Fonts.display, letterSpacing: 3, color: Brand.ink, flexShrink: 1 },
   proBadge: { backgroundColor: Brand.red, color: '#fff', fontWeight: '900', fontSize: 10, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
   handle: { fontSize: 12, color: Brand.muted, marginTop: 2 },
   signOut: { color: Brand.muted, fontSize: 13 },
@@ -312,7 +314,7 @@ const styles = StyleSheet.create({
   statusReturned: { backgroundColor: '#DCFCE7', color: '#166534' },
   statusRts: { backgroundColor: '#FEE2E2', color: '#B91C1C' },
   statsCard: { margin: 12, padding: 18, borderRadius: 16, backgroundColor: Brand.red },
-  statsHeading: { color: '#fff', fontWeight: '800', letterSpacing: 2, fontSize: 11 },
+  statsHeading: { color: '#fff', fontWeight: '700', letterSpacing: 2, fontSize: 11 },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 14 },
   stat: { width: '50%', marginBottom: 12 },
   statValue: { color: '#fff', fontSize: 32, fontWeight: '900' },
@@ -321,7 +323,7 @@ const styles = StyleSheet.create({
   summary: { width: '50%', padding: 6 },
   summaryValue: { fontSize: 22, fontWeight: '900', color: Brand.ink, backgroundColor: Brand.surface, paddingTop: 12, paddingHorizontal: 12, borderTopLeftRadius: 12, borderTopRightRadius: 12, borderWidth: 1, borderBottomWidth: 0, borderColor: Brand.border },
   summaryLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1.2, color: Brand.muted, backgroundColor: Brand.surface, paddingBottom: 12, paddingHorizontal: 12, textTransform: 'uppercase', borderBottomLeftRadius: 12, borderBottomRightRadius: 12, borderWidth: 1, borderTopWidth: 0, borderColor: Brand.border },
-  sectionTitle: { fontSize: 11, fontWeight: '800', letterSpacing: 1.5, color: Brand.muted, textTransform: 'uppercase', paddingHorizontal: 12, marginTop: 12, marginBottom: 4 },
+  sectionTitle: { fontSize: 13, fontFamily: Fonts.display, letterSpacing: 3, color: Brand.muted, textTransform: 'uppercase', paddingHorizontal: 12, marginTop: 12, marginBottom: 4 },
   featured: { width: 110 },
   featuredImage: { width: 110, height: 154, borderRadius: 8, backgroundColor: '#F3F4F6', borderWidth: 2, borderColor: '#FCD34D', marginBottom: 4 },
   collectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingRight: 12 },

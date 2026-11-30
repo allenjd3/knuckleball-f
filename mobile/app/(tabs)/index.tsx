@@ -2,11 +2,13 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, FlatList, Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, FlatList, Modal, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Text, TextInput } from '@/components/ui/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScanFeedRow } from '@/components/scanner/ScanFeedRow';
 import { Brand } from '@/constants/Colors';
+import { Fonts } from '@/constants/Fonts';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { useScanQueue } from '@/lib/scanner/useScanQueue';
 
@@ -164,7 +166,7 @@ export default function ScannerScreen() {
 const styles = StyleSheet.create({
   black: { flex: 1, backgroundColor: '#000' },
   center: { alignItems: 'center', justifyContent: 'center', padding: 32 },
-  permissionTitle: { color: '#fff', fontSize: 20, fontWeight: '800' },
+  permissionTitle: { color: '#fff', fontSize: 22, fontFamily: Fonts.display, letterSpacing: 2 },
   permissionText: { color: 'rgba(255,255,255,0.7)', textAlign: 'center', marginTop: 8 },
   permissionButton: { marginTop: 20, backgroundColor: Brand.red, borderRadius: 999, paddingHorizontal: 24, paddingVertical: 12 },
   permissionButtonText: { color: '#fff', fontWeight: '700' },
@@ -182,12 +184,12 @@ const styles = StyleSheet.create({
   upgradeText: { color: '#fff', fontWeight: '800' },
   feed: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '34%', backgroundColor: 'rgba(17,24,39,0.92)', borderTopLeftRadius: 16, borderTopRightRadius: 16 },
   feedHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 },
-  feedTitle: { color: 'rgba(255,255,255,0.6)', fontSize: 11, fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase' },
+  feedTitle: { color: 'rgba(255,255,255,0.6)', fontSize: 13, fontFamily: Fonts.display, letterSpacing: 3, textTransform: 'uppercase' },
   feedAction: { color: '#fff', fontSize: 12, fontWeight: '700' },
   feedEmpty: { color: 'rgba(255,255,255,0.6)', fontSize: 13, padding: 16, textAlign: 'center' },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 24 },
   modalCard: { backgroundColor: '#fff', borderRadius: 16, padding: 20 },
-  modalTitle: { fontSize: 17, fontWeight: '800' },
+  modalTitle: { fontSize: 18, fontFamily: Fonts.display, letterSpacing: 2 },
   modalHint: { fontSize: 13, color: Brand.muted, marginTop: 4 },
   modalInput: { borderWidth: 1, borderColor: Brand.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, marginTop: 14, fontSize: 16 },
   modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 24, marginTop: 18 },

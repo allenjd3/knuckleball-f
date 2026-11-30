@@ -1,8 +1,10 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/ui/Text';
 
 import { Brand } from '@/constants/Colors';
+import { Fonts } from '@/constants/Fonts';
 import { api, ApiError } from '@/lib/api';
 import type { Pack } from '@/lib/api/types';
 import { capitalize } from '@/lib/format';
@@ -78,12 +80,12 @@ export default function PackDetailScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.canvas },
   content: { padding: 16, paddingBottom: 40 },
-  title: { fontSize: 22, fontWeight: '900', color: Brand.ink },
+  title: { fontSize: 24, fontFamily: Fonts.display, letterSpacing: 3, color: Brand.ink },
   meta: { fontSize: 12, color: Brand.muted, marginTop: 2 },
   description: { fontSize: 14, color: Brand.ink, marginTop: 10, lineHeight: 20 },
   button: { marginTop: 16, backgroundColor: Brand.red, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
   buttonText: { color: '#fff', fontWeight: '700' },
-  section: { marginTop: 24, marginBottom: 6, fontSize: 11, fontWeight: '800', letterSpacing: 1.5, color: Brand.muted, textTransform: 'uppercase' },
+  section: { marginTop: 24, marginBottom: 6, fontSize: 13, fontFamily: Fonts.display, letterSpacing: 3, color: Brand.muted, textTransform: 'uppercase' },
   row: { backgroundColor: Brand.surface, borderRadius: 10, padding: 12, marginTop: 6, borderWidth: 1, borderColor: Brand.border },
   rowTitle: { fontWeight: '600', color: Brand.ink },
 });

@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/ui/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Brand } from '@/constants/Colors';
+import { Fonts } from '@/constants/Fonts';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth/AuthContext';
 
@@ -85,7 +87,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Brand.surface },
   container: { flex: 1, justifyContent: 'center', padding: 24 },
-  logo: { fontSize: 36, color: Brand.red, fontWeight: '800', textAlign: 'center' },
+  logo: { fontSize: 38, color: Brand.red, fontFamily: Fonts.display, textAlign: 'center' },
   tagline: { fontSize: 14, color: Brand.muted, textAlign: 'center', marginTop: 6 },
   form: { marginTop: 32, gap: 12 },
   input: { borderWidth: 1, borderColor: Brand.border, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, backgroundColor: '#fff' },

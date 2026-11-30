@@ -4,7 +4,10 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
 
+import { brandFontFiles } from '@/assets/fonts/brand';
 import { Brand } from '@/constants/Colors';
+import { Fonts } from '@/constants/Fonts';
+import { loadWebFonts } from '@/lib/webFonts';
 import { AuthProvider, useAuth } from '@/lib/auth/AuthContext';
 
 export {
@@ -17,6 +20,7 @@ export const unstable_settings = {
 };
 
 SplashScreen.preventAutoHideAsync();
+loadWebFonts();
 
 const theme = {
   ...DefaultTheme,
@@ -26,6 +30,7 @@ const theme = {
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
+    ...brandFontFiles,
   });
 
   useEffect(() => {
@@ -58,7 +63,7 @@ function RootLayoutNav() {
 
   return (
     <ThemeProvider value={theme}>
-      <Stack>
+      <Stack screenOptions={{ headerTitleStyle: { fontFamily: Fonts.display } }}>
         <Stack.Protected guard={status === 'signedIn'}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="sets/[id]" options={{ title: 'Set Checklist' }} />

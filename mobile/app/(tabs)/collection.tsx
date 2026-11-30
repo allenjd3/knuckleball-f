@@ -1,15 +1,17 @@
 import { useFocusEffect } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { CollectionCardRow } from '@/components/collection/CollectionCardRow';
-import { PackRow } from '@/components/collection/PackRow';
+import { PackGrid } from '@/components/collection/PackGrid';
 import { TrackedSetRow } from '@/components/collection/TrackedSetRow';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Brand } from '@/constants/Colors';
 import { api } from '@/lib/api';
+import { API_URL } from '@/lib/config';
 import type { CollectionFilters, Pack, TrackedSet, TtmStatus } from '@/lib/api/types';
 import { copyPackToProfile, useCollection } from '@/lib/useCollection';
 
@@ -120,18 +122,19 @@ export default function CollectionScreen() {
       )}
 
       {view === 'packs' && (
-        <FlatList
-          data={packs}
-          keyExtractor={(pack) => String(pack.id)}
-          refreshControl={<RefreshControl refreshing={secondaryLoading} onRefresh={loadSecondary} />}
-          ListHeaderComponent={
-            <View style={styles.chips}>
+        <PackGrid
+          packs={packs}
+          loading={secondaryLoading}
+          onRefresh={loadSecondary}
+          onCopy={copyPackToProfile}
+          header={
+            <View style={[styles.chips, styles.packChips]}>
               <Chip label="My Packs" active={packScope === 'mine'} onPress={() => setPackScope('mine')} />
               <Chip label="Browse Community" active={packScope === 'browse'} onPress={() => setPackScope('browse')} />
             </View>
           }
-          renderItem={({ item }) => <PackRow pack={item} onCopy={copyPackToProfile} />}
-          ListEmptyComponent={!secondaryLoading ? <EmptyState title={packScope === 'mine' ? 'No packs yet.' : 'No community packs found.'} /> : undefined}
+          action={packScope === 'mine' ? { label: 'Manage', onPress: () => WebBrowser.openBrowserAsync(`${API_URL}/packs`) } : undefined}
+          empty={<EmptyState title={packScope === 'mine' ? 'No packs yet.' : 'No community packs found.'} />}
         />
       )}
     </View>
@@ -142,4 +145,5 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.canvas },
   controls: { padding: 12, backgroundColor: Brand.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.border },
   chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 10 },
+  packChips: { paddingHorizontal: 0, paddingBottom: 0, paddingTop: 12 },
 });

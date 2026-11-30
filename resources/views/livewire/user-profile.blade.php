@@ -431,8 +431,6 @@
                     <p class="text-sm uppercase tracking-widest text-gray-500 font-medium">{{ $this->packs->count() }} {{ Str::plural('Pack', $this->packs->count()) }}</p>
                     @if ($this->isOwner)
                         <a href="{{ route('packs.index') }}" class="text-sm underline text-gray-500 hover:text-gray-700">Manage</a>
-                    @else
-                        <a href="{{ route('packs.browse') }}" class="text-sm underline text-gray-500 hover:text-gray-700">Browse packs</a>
                     @endif
                 </div>
                 @if ($this->packs->isNotEmpty())
@@ -440,7 +438,7 @@
                         @foreach ($this->packs as $pack)
                             <div wire:key="pack-{{ $pack->id }}" class="group">
                                 <a href="{{ $pack->path() }}" class="block">
-                                    <div class="aspect-[2/3] rounded-lg overflow-hidden bg-gray-100 group-hover:opacity-90 transition-opacity relative">
+                                    <div class="aspect-[2/3] rounded-lg overflow-hidden bg-gray-100 group-hover:opacity-90 transition-opacity">
                                         @if ($pack->cover_image)
                                             <img src="{{ Storage::url($pack->cover_image) }}" alt="{{ $pack->name }}" class="w-full h-full object-cover" />
                                         @else
@@ -449,15 +447,14 @@
                                                 <span class="text-xs leading-tight">{{ $pack->name }}</span>
                                             </div>
                                         @endif
-                                        <span class="absolute top-1.5 left-1.5 text-[10px] font-semibold rounded-full px-1.5 py-0.5 bg-white/90 text-gray-700">{{ $pack->visibility->label() }}</span>
                                     </div>
                                     <p class="text-xs font-medium truncate mt-1.5">{{ $pack->name }}</p>
-                                    <p class="text-xs text-gray-400">{{ $pack->players_count + $pack->items_count }} {{ Str::plural('target', $pack->players_count + $pack->items_count) }}</p>
+                                    <p class="text-xs text-gray-400">{{ $pack->players_count }} {{ Str::plural('player', $pack->players_count) }}</p>
                                 </a>
                                 @if (auth()->check() && ! $this->isOwner)
                                     <button type="button" wire:click="copyPack({{ $pack->id }})"
-                                            class="mt-1 text-xs font-semibold text-[#CB504B] hover:underline">
-                                        Copy Pack to My Profile
+                                            class="text-xs text-gray-400 underline hover:text-gray-700">
+                                        Copy to my profile
                                     </button>
                                 @endif
                             </div>

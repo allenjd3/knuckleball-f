@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/ui/Text';
 
 import { Brand } from '@/constants/Colors';
+import { Fonts } from '@/constants/Fonts';
 import { PRO_PRICING } from '@/lib/config';
 import { getProPackages, purchasePro, restorePro, type ProPackages } from '@/lib/purchases';
 
@@ -83,7 +85,7 @@ export function UpgradeCard({ onUpgraded }: { onUpgraded: () => void }) {
 
 const styles = StyleSheet.create({
   card: { backgroundColor: Brand.red, borderRadius: 16, padding: 18, margin: 12 },
-  badge: { color: '#fff', fontWeight: '900', letterSpacing: 2, fontSize: 12, marginBottom: 10 },
+  badge: { color: '#fff', fontFamily: Fonts.display, letterSpacing: 3, fontSize: 15, marginBottom: 10 },
   perk: { color: 'rgba(255,255,255,0.92)', fontSize: 13, marginTop: 4 },
   buttons: { marginTop: 16, gap: 8 },
   button: { backgroundColor: '#fff', borderRadius: 999, paddingVertical: 12, alignItems: 'center' },

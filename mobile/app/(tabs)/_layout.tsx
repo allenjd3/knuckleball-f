@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
 
 import { Brand } from '@/constants/Colors';
+import { Fonts } from '@/constants/Fonts';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 
 function TabIcon({ name, color }: { name: SymbolViewProps['name']; color: ColorValue }) {
@@ -16,7 +17,8 @@ export default function TabLayout() {
         tabBarActiveTintColor: Brand.red,
         tabBarInactiveTintColor: '#9CA3AF',
         headerShown: useClientOnlyValue(false, true),
-        headerTitleStyle: { fontWeight: '800' },
+        headerTitleStyle: { fontFamily: Fonts.display, fontWeight: '400', letterSpacing: 2 },
+        tabBarLabelStyle: { fontFamily: Fonts.body },
       }}>
       <Tabs.Screen
         name="index"

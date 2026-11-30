@@ -1,9 +1,11 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/ui/Text';
 
 import { SegmentedProgressBar } from '@/components/ui/SegmentedProgressBar';
 import { Brand } from '@/constants/Colors';
+import { Fonts } from '@/constants/Fonts';
 import { api, ApiError } from '@/lib/api';
 import type { SetDetail, SlotStatus } from '@/lib/api/types';
 
@@ -122,7 +124,7 @@ export default function SetDetailScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.canvas },
   content: { padding: 16, paddingBottom: 40 },
-  title: { fontSize: 22, fontWeight: '900', color: Brand.ink },
+  title: { fontSize: 24, fontFamily: Fonts.display, letterSpacing: 3, color: Brand.ink },
   subtitle: { fontSize: 13, color: Brand.muted, marginTop: 4 },
   section: { marginTop: 16 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 16 },
