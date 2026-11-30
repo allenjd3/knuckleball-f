@@ -61,7 +61,7 @@ export default function MoreScreen() {
         { label: 'Scan Cards', icon: { ios: 'camera.viewfinder', android: 'photo_camera', web: 'photo_camera' }, onPress: go('/') },
         { label: 'My Collection', icon: { ios: 'square.stack.3d.up', android: 'style', web: 'style' }, onPress: go('/collection') },
         { label: 'My Sets', icon: { ios: 'square.grid.3x3', android: 'grid_view', web: 'grid_view' }, onPress: go('/collection?view=sets') },
-        { label: 'My Packs', icon: { ios: 'tray.2', android: 'inbox', web: 'inbox' }, onPress: go('/collection?view=packs') },
+        { label: 'My Packs', icon: { ios: 'rectangle.stack.person.crop', android: 'recent_actors', web: 'recent_actors' }, onPress: go('/collection?view=packs') },
         { label: 'Export Collection (CSV)', icon: { ios: 'square.and.arrow.down', android: 'download', web: 'download' }, onPress: openWeb('/collection/export.csv') },
       ],
     },

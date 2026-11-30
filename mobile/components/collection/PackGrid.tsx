@@ -68,7 +68,7 @@ function PackCard({ pack, onCopy }: { pack: Pack; onCopy?: (pack: Pack) => void 
               <Image source={{ uri: pack.cover_image_url }} style={styles.coverImage} resizeMode="cover" />
             ) : (
               <View style={styles.placeholder}>
-                <SymbolView name={{ ios: 'tray.2', android: 'inbox', web: 'inbox' }} tintColor="#9CA3AF" size={28} />
+                <SymbolView name={{ ios: 'rectangle.stack.person.crop', android: 'recent_actors', web: 'recent_actors' }} tintColor="#9CA3AF" size={28} />
                 <Text style={styles.placeholderText} numberOfLines={3}>
                   {pack.title}
                 </Text>
