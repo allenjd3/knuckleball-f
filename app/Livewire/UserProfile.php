@@ -13,6 +13,7 @@ use App\Models\UserSnapshot;
 use App\Models\UserTrackedSet;
 use App\Notifications\NewFollower;
 use App\Services\CardIntelligence\Data\SetProgress;
+use App\Services\MarketplaceService;
 use App\Services\SetProgressService;
 use App\Services\UserStatsService;
 use Filament\Actions\Action;
@@ -350,6 +351,13 @@ class UserProfile extends Component implements HasActions, HasForms
         auth()->user()->follow($this->user);
         $this->user->notify(new NewFollower(auth()->user()));
         unset($this->user, $this->isFollowing);
+    }
+
+    public function messageMember(MarketplaceService $marketplace): void
+    {
+        abort_unless(auth()->check() && ! $this->isOwner, 403);
+
+        $this->redirect($marketplace->conversationWith(auth()->user(), $this->user)->path());
     }
 
     public function unfollow(): void

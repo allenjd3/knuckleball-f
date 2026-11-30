@@ -91,6 +91,24 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(UserCard::class);
     }
 
+    public function conversations(): BelongsToMany
+    {
+        return $this->belongsToMany(Conversation::class, 'conversation_participants')
+            ->withPivot('last_read_at')
+            ->withTimestamps();
+    }
+
+    public function unreadConversationsCount(): int
+    {
+        return $this->conversations()
+            ->whereHas('messages', fn (Builder $query) => $query
+                ->where('messages.user_id', '!=', $this->id)
+                ->where(fn (Builder $q) => $q
+                    ->whereNull('conversation_participants.last_read_at')
+                    ->orWhereColumn('messages.created_at', '>', 'conversation_participants.last_read_at')))
+            ->count();
+    }
+
     public function trackedSets(): HasMany
     {
         return $this->hasMany(UserTrackedSet::class);

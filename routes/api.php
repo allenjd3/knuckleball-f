@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CardScanController;
 use App\Http\Controllers\Api\V1\CollectionController;
+use App\Http\Controllers\Api\V1\ConversationController;
 use App\Http\Controllers\Api\V1\EntitlementWebhookController;
 use App\Http\Controllers\Api\V1\PackController;
 use App\Http\Controllers\Api\V1\ProfileController;
@@ -47,6 +48,15 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('packs/{pack}', [PackController::class, 'show'])->name('packs.show');
         Route::post('packs/{pack}/copy', [PackController::class, 'copy'])->name('packs.copy');
         Route::post('packs/{pack}/items', [PackController::class, 'storeItem'])->name('packs.items.store');
+
+        Route::get('conversations', [ConversationController::class, 'index'])->name('conversations.index');
+        Route::post('conversations', [ConversationController::class, 'store'])->middleware('throttle:30,1')->name('conversations.store');
+        Route::get('conversations/{conversation}', [ConversationController::class, 'show'])->name('conversations.show');
+        Route::post('conversations/{conversation}/messages', [ConversationController::class, 'sendMessage'])->middleware('throttle:60,1')->name('conversations.messages.store');
+        Route::post('conversations/{conversation}/offers', [ConversationController::class, 'makeOffer'])->middleware('throttle:30,1')->name('conversations.offers.store');
+        Route::post('offers/{offer}/{action}', [ConversationController::class, 'respond'])
+            ->whereIn('action', ['accept', 'decline', 'withdraw', 'complete'])
+            ->name('offers.respond');
 
         Route::get('trends/most-likely-returns', [TrendsController::class, 'mostLikelyReturns'])
             ->middleware('pro')

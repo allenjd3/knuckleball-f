@@ -12,7 +12,9 @@ use App\Livewire\BrowseWantLists;
 use App\Livewire\CardShopsLanding;
 use App\Livewire\EventsLanding;
 use App\Livewire\Leaderboard;
+use App\Livewire\MessagesInbox;
 use App\Livewire\ShowCardShop;
+use App\Livewire\ShowConversation;
 use App\Livewire\ShowEvent;
 use App\Livewire\ShowPack;
 use App\Livewire\ShowPlayer;
@@ -76,6 +78,8 @@ Route::get('shops/submit', SubmitCardShop::class)->middleware(['auth'])->name('s
 Route::get('shops/{shop:slug}', ShowCardShop::class)->name('shops.show');
 Route::get('watchlist', WatchlistManager::class)->middleware(['auth'])->name('watchlist.index');
 Route::get('billing', BillingSettings::class)->middleware(['auth'])->name('billing.index');
+Route::get('messages', MessagesInbox::class)->middleware(['auth'])->name('messages.index');
+Route::get('messages/{conversation}', ShowConversation::class)->middleware(['auth'])->name('messages.show');
 
 // Public return detail + share card download (no auth required)
 Route::get('returns/{mail}', ShowReturn::class)->name('returns.show');

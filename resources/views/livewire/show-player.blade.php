@@ -240,9 +240,15 @@
                         </div>
                         <div class="text-right shrink-0">
                             <p class="text-sm font-bold">{{ $listing->asking_price ? '$' . number_format((float) $listing->asking_price, 2) : 'Trade' }}</p>
-                            <a href="{{ $listing->user->path() }}" class="text-xs font-semibold text-[#CB504B] hover:underline">
-                                Message {{ '@' . $listing->user->handle }} →
-                            </a>
+                            @auth
+                                <button type="button" wire:click="messageSeller({{ $listing->id }})" class="text-xs font-semibold text-[#CB504B] hover:underline">
+                                    Message {{ '@' . $listing->user->handle }} →
+                                </button>
+                            @else
+                                <a href="{{ route('login') }}" class="text-xs font-semibold text-[#CB504B] hover:underline">
+                                    Log in to message {{ '@' . $listing->user->handle }} →
+                                </a>
+                            @endauth
                         </div>
                     </div>
                 @endforeach

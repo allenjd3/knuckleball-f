@@ -10,6 +10,7 @@ use App\Models\Pack;
 use App\Models\Player;
 use App\Models\Tag;
 use App\Models\UserCard;
+use App\Services\MarketplaceService;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
@@ -214,6 +215,16 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
                 $pack = Pack::findOrFail($data['pack_id']);
                 $pack->addPlayer($this->player, $data['note'] ?? null);
             });
+    }
+
+    public function messageSeller(int $cardId, MarketplaceService $marketplace): void
+    {
+        abort_unless(auth()->check(), 403);
+
+        $card = $this->cardsAvailableFromMembers->firstWhere('id', $cardId);
+        abort_unless($card, 404);
+
+        $this->redirect($marketplace->conversationAbout(auth()->user(), $card)->path());
     }
 
     /**

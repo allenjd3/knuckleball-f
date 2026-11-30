@@ -39,6 +39,7 @@
                 {{ $this->changeHandle }}
                 {{ $this->importReturns }}
             @elseif (auth()->check())
+                <button wire:click="messageMember" class="px-4 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">Message</button>
                 @if ($this->isFollowing)
                     <button wire:click="unfollow" class="px-4 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">Unfollow</button>
                 @else
