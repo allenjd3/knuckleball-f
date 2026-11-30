@@ -39,6 +39,12 @@ class User extends Authenticatable implements FilamentUser
         'two_factor_recovery_codes',
         'two_factor_secret',
         'expo_push_token',
+        'mailing_name',
+        'mailing_address_1',
+        'mailing_address_2',
+        'mailing_city',
+        'mailing_state',
+        'mailing_postal_code',
     ];
 
     protected $appends = [
@@ -130,6 +136,28 @@ class User extends Authenticatable implements FilamentUser
             reviewsCount: (int) $reviews->total,
             averageRating: $reviews->average !== null ? round((float) $reviews->average, 1) : null,
         );
+    }
+
+    public function hasReturnAddress(): bool
+    {
+        return filled($this->mailing_address_1) && filled($this->mailing_city) && filled($this->mailing_postal_code);
+    }
+
+    /**
+     * @return array<int, string> the member's mailing address as printable lines
+     */
+    public function returnAddressLines(): array
+    {
+        return array_values(array_filter([
+            $this->mailing_name ?: $this->name,
+            $this->mailing_address_1,
+            $this->mailing_address_2,
+            trim(implode(' ', array_filter([
+                $this->mailing_city ? $this->mailing_city . ',' : null,
+                $this->mailing_state,
+                $this->mailing_postal_code,
+            ]))),
+        ]));
     }
 
     public function trackedSets(): HasMany

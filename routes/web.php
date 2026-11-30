@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\PrintMailController;
 use App\Http\Controllers\ReturnCardController;
 use App\Http\Controllers\SnapshotCardController;
 use App\Http\Controllers\StripeWebhookController;
@@ -13,6 +14,7 @@ use App\Livewire\CardShopsLanding;
 use App\Livewire\EventsLanding;
 use App\Livewire\Leaderboard;
 use App\Livewire\MessagesInbox;
+use App\Livewire\PrintMail;
 use App\Livewire\ShowCardShop;
 use App\Livewire\ShowConversation;
 use App\Livewire\ShowEvent;
@@ -78,6 +80,12 @@ Route::get('shops/submit', SubmitCardShop::class)->middleware(['auth'])->name('s
 Route::get('shops/{shop:slug}', ShowCardShop::class)->name('shops.show');
 Route::get('watchlist', WatchlistManager::class)->middleware(['auth'])->name('watchlist.index');
 Route::get('billing', BillingSettings::class)->middleware(['auth'])->name('billing.index');
+Route::middleware(['auth', 'pro'])->group(function () {
+    Route::get('print', PrintMail::class)->name('print.index');
+    Route::get('print/{format}', PrintMailController::class)
+        ->whereIn('format', PrintMailController::FORMATS)
+        ->name('print.mail');
+});
 Route::get('messages', MessagesInbox::class)->middleware(['auth'])->name('messages.index');
 Route::get('messages/{conversation}', ShowConversation::class)->middleware(['auth'])->name('messages.show');
 

@@ -54,6 +54,7 @@
                 <li>Most Likely Returns, ranked by the TTM Confidence Score</li>
                 <li>Push alerts when players you collect start signing</li>
                 <li>List your cards for sale or trade on player pages</li>
+                <li>Print TTM envelopes, SASEs and address labels</li>
             </ul>
             <div class="grid grid-cols-2 gap-3">
                 <button wire:click="openProCheckout('monthly')"

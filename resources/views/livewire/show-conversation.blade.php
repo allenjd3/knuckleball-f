@@ -42,6 +42,8 @@
                     @if ($this->canMakeOffer)
                         <button type="button" wire:click="$toggle('offerFormOpen')" class="text-xs font-semibold text-[#CB504B] hover:underline">Make an offer</button>
                     @endif
+                @elseif ($this->conversation->offers->contains(fn ($offer) => in_array($offer->status->value, ['accepted', 'completed'], true)))
+                    <p class="text-xs font-semibold text-green-700">Deal agreed</p>
                 @else
                     <p class="text-xs font-semibold text-gray-400">No longer listed</p>
                 @endif
@@ -61,14 +63,14 @@
                     <label for="offer-amount" class="block text-xs font-semibold text-gray-600 mb-1">Amount</label>
                     <div class="flex items-center gap-2">
                         <span class="text-gray-500">$</span>
-                        <input id="offer-amount" type="number" step="0.01" min="0" wire:model="offerAmount" class="w-40 rounded-lg border-gray-300 text-sm" />
+                        <input id="offer-amount" type="number" step="0.01" min="0" wire:model="offerAmount" class="w-40 rounded-lg border border-gray-300 px-3 py-2 text-sm" />
                     </div>
                     @error('offerAmount') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
                 </div>
             @endif
             <div>
                 <label for="offer-note" class="block text-xs font-semibold text-gray-600 mb-1">{{ $offerType === 'trade' ? 'What would you trade?' : 'Note (optional)' }}</label>
-                <input id="offer-note" type="text" wire:model="offerNote" maxlength="500" class="w-full rounded-lg border-gray-300 text-sm"
+                <input id="offer-note" type="text" wire:model="offerNote" maxlength="500" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                        placeholder="{{ $offerType === 'trade' ? 'e.g. 1990 Upper Deck Griffey #156' : 'e.g. Shipping in a toploader' }}" />
                 @error('offerNote') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
             </div>
@@ -138,7 +140,7 @@
                                         @endforeach
                                     </div>
                                     @error("reviewRatings.{$offer->id}") <p class="text-xs text-red-600">{{ $message }}</p> @enderror
-                                    <input type="text" wire:model="reviewComments.{{ $offer->id }}" maxlength="500" placeholder="Optional comment" class="w-full rounded-lg border-gray-300 text-sm" />
+                                    <input type="text" wire:model="reviewComments.{{ $offer->id }}" maxlength="500" placeholder="Optional comment" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
                                     <button type="submit" class="px-3 py-1.5 text-xs font-semibold text-white rounded-lg" style="background-color:#D93C3F;">Leave review</button>
                                 </form>
                             @endif
@@ -155,7 +157,7 @@
     <form wire:submit="send" class="flex items-end gap-2 sticky bottom-0 bg-white py-3">
         <label for="message-body" class="sr-only">Message</label>
         <textarea id="message-body" wire:model="body" rows="2" maxlength="2000"
-                  class="flex-1 rounded-xl border-gray-300 text-sm resize-none" placeholder="Write a message…"></textarea>
+                  class="flex-1 rounded-xl border border-gray-300 px-3 py-2 text-sm resize-none" placeholder="Write a message…"></textarea>
         <button type="submit" class="px-4 py-2.5 text-sm font-semibold text-white rounded-xl shrink-0" style="background-color:#D93C3F;">Send</button>
     </form>
     @error('body') <p class="text-xs text-red-600">{{ $message }}</p> @enderror

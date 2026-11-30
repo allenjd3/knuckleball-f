@@ -151,6 +151,13 @@
                                     @endif
                                 </x-dropdown-link>
 
+                                <x-dropdown-link href="{{ route('print.index') }}">
+                                    {{ __('Print Envelopes') }}
+                                    @unless (Auth::user()->isPro())
+                                        <span class="ml-1 text-[10px] font-black uppercase tracking-widest text-white bg-[#D93C3F] rounded-full px-1.5 py-0.5">Pro</span>
+                                    @endunless
+                                </x-dropdown-link>
+
                                 <x-dropdown-link href="{{ route('billing.index') }}">
                                     {{ __('Billing & Listings') }}
                                 </x-dropdown-link>
