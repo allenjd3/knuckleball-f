@@ -3,13 +3,17 @@
 namespace App\Models;
 
 use App\Enums\EntitlementSource;
+use App\Enums\MessagePrivacy;
 use App\Enums\OfferStatus;
 use App\Enums\Role;
 use App\Enums\TtmStatus;
 use App\Services\Data\MarketplaceReputation;
+use App\Support\CanonicalEmail;
 use App\Traits\HasProfilePhoto;
+use App\Traits\KeepsTextFamilyFriendly;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -18,16 +22,18 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Cashier\Billable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 {
     use Billable;
     use HasApiTokens;
     use HasFactory;
     use HasProfilePhoto;
+    use KeepsTextFamilyFriendly;
     use Notifiable;
     use TwoFactorAuthenticatable;
 
@@ -56,8 +62,28 @@ class User extends Authenticatable implements FilamentUser
         return str()->slug($name . ' ' . substr(str()->random(), 0, 5), '-');
     }
 
+    /**
+     * Stands in for "no end date" so one column covers pauses and bans.
+     */
+    public static function messagingBanDate(): Carbon
+    {
+        return Carbon::create(2037, 1, 1);
+    }
+
     protected static function booted(): void
     {
+        static::saving(function (User $user) {
+            if ($user->isDirty('email') && $user->email) {
+                $user->canonical_email = CanonicalEmail::from($user->email);
+            }
+
+            foreach (['name', 'handle'] as $attribute) {
+                if ($user->isDirty($attribute) && $user->isReservedName((string) $user->{$attribute})) {
+                    throw ValidationException::withMessages([$attribute => 'That name is reserved. Please choose another.']);
+                }
+            }
+        });
+
         static::creating(function (User $user) {
             $user->slug = User::generateSlug($user->name);
             $user->handle = str($user->slug)->camel();
@@ -104,6 +130,89 @@ class User extends Authenticatable implements FilamentUser
         return $this->belongsToMany(Conversation::class, 'conversation_participants')
             ->withPivot('last_read_at')
             ->withTimestamps();
+    }
+
+    public function blockedUsers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'user_blocks', 'blocker_id', 'blocked_id')->withTimestamps();
+    }
+
+    public function blockedBy(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'user_blocks', 'blocked_id', 'blocker_id')->withTimestamps();
+    }
+
+    public function hasBlocked(User $user): bool
+    {
+        return $this->blockedUsers()->whereKey($user->id)->exists();
+    }
+
+    public function isReservedName(string $name): bool
+    {
+        if ($this->role && ($this->isSuperAdmin() || $this->isEditor())) {
+            return false;
+        }
+
+        $name = mb_strtolower(Str::ascii(trim($name)));
+        $words = implode('|', array_map('preg_quote', config('signup.reserved_words')));
+
+        return Str::contains(preg_replace('/[^a-z0-9]/', '', $name), config('signup.reserved_anywhere'))
+            || preg_match("/\b(?:{$words})\b/", $name) === 1
+            || in_array($name, config('signup.reserved_names'), true);
+    }
+
+    public function messageStrikes(): HasMany
+    {
+        return $this->hasMany(MessageStrike::class);
+    }
+
+    public function moderationActions(): HasMany
+    {
+        return $this->hasMany(ModerationAction::class);
+    }
+
+    public function isMessagingSuspended(): bool
+    {
+        return $this->messaging_suspended_until?->isFuture() ?? false;
+    }
+
+    public function isMessagingBanned(): bool
+    {
+        return $this->messaging_suspended_until?->gte(self::messagingBanDate()) ?? false;
+    }
+
+    public function acceptsMessagesFrom(User $sender): bool
+    {
+        return match ($this->message_privacy ?? MessagePrivacy::Everyone) {
+            MessagePrivacy::Everyone => true,
+            MessagePrivacy::Following => $this->following()->whereKey($sender->id)->exists(),
+            MessagePrivacy::NoOne => false,
+        };
+    }
+
+    /**
+     * Approved members matching a name or handle.
+     */
+    public function scopeMessageableBy(Builder $query, User $viewer, string $search): Builder
+    {
+        $term = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower(ltrim(trim($search), '@'))) . '%';
+
+        return $query
+            ->whereKeyNot($viewer->id)
+            ->whereNotNull('email_verified_at')
+            ->whereNotNull('published_at')
+            ->where('published_at', '<=', now())
+            ->whereDoesntHave('blockedUsers', fn (Builder $query) => $query->whereKey($viewer->id))
+            ->whereDoesntHave('blockedBy', fn (Builder $query) => $query->whereKey($viewer->id))
+            ->where(fn (Builder $query) => $query
+                ->where('message_privacy', MessagePrivacy::Everyone->value)
+                ->orWhere(fn (Builder $query) => $query
+                    ->where('message_privacy', MessagePrivacy::Following->value)
+                    ->whereHas('following', fn (Builder $query) => $query->whereKey($viewer->id))))
+            ->where(fn (Builder $query) => $query
+                ->whereRaw("lower(name) like ? escape '!'", [$term])
+                ->orWhereRaw("lower(handle) like ? escape '!'", [$term]))
+            ->orderBy('name');
     }
 
     public function unreadConversationsCount(): int
@@ -265,7 +374,7 @@ class User extends Authenticatable implements FilamentUser
 
     public function isPublished(): bool
     {
-        return $this->published_at?->isPast() ?? false;
+        return $this->hasVerifiedEmail() && ($this->published_at?->isPast() ?? false);
     }
 
     public function canAccessPanel(Panel $panel): bool
@@ -386,10 +495,21 @@ class User extends Authenticatable implements FilamentUser
             'handle_changed_at' => 'datetime',
             'role' => Role::class,
             'card_show_alerts' => 'boolean',
+            'message_privacy' => MessagePrivacy::class,
+            'messaging_rules_accepted_at' => 'datetime',
+            'messaging_suspended_until' => 'datetime',
             'pro_expires_at' => 'datetime',
             'scan_count_reset_at' => 'datetime',
             'monthly_scan_count' => 'integer',
         ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function familyFriendlyAttributes(): array
+    {
+        return ['name', 'handle', 'bio'];
     }
 
     private function resetScanWindowIfExpired(): void

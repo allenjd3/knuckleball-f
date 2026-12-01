@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\PackVisibility;
 use App\Notifications\PackPlayerAdded;
 use App\Observers\PackObserver;
+use App\Traits\KeepsTextFamilyFriendly;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -22,6 +23,7 @@ class Pack extends Model
 {
     use HasFactory;
     use HasSlug;
+    use KeepsTextFamilyFriendly;
 
     protected $guarded = [];
 
@@ -172,5 +174,13 @@ class Pack extends Model
             'is_public' => 'boolean',
             'visibility' => PackVisibility::class,
         ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function familyFriendlyAttributes(): array
+    {
+        return ['name', 'description'];
     }
 }

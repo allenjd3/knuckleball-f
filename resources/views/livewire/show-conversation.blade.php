@@ -14,6 +14,39 @@
         </div>
     </div>
 
+    @if ($this->other)
+        <div class="flex items-center gap-4 mb-4 text-sm">
+            <button type="button" wire:click="$toggle('reportOpen')" aria-expanded="{{ $reportOpen ? 'true' : 'false' }}" class="text-gray-600 underline hover:text-gray-900">Report</button>
+            <button type="button" wire:click="toggleBlock" class="text-gray-600 underline hover:text-gray-900">{{ $this->hasBlockedOther ? 'Unblock' : 'Block' }}</button>
+        </div>
+    @endif
+
+    @if ($notice)
+        <p role="status" class="mb-4 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800">{{ $notice }}</p>
+    @endif
+
+    @if ($reportOpen)
+        <form wire:submit="report" class="bg-white border border-gray-200 rounded-xl p-4 mb-4 space-y-3">
+            <p class="text-sm text-gray-700">Our team will see the recent messages in this conversation. {{ $this->other?->name }} won't be told who reported it.</p>
+            <div>
+                <label for="report-reason" class="block text-xs font-semibold text-gray-600 mb-1">Reason</label>
+                <select id="report-reason" wire:model="reportReason" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                    <option value="">Choose a reason</option>
+                    @foreach (\App\Enums\MessageReportReason::options() as $value => $label)
+                        <option value="{{ $value }}">{{ $label }}</option>
+                    @endforeach
+                </select>
+                @error('reportReason') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+            </div>
+            <div>
+                <label for="report-details" class="block text-xs font-semibold text-gray-600 mb-1">Anything else (optional)</label>
+                <textarea id="report-details" wire:model="reportDetails" rows="2" maxlength="1000" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"></textarea>
+            </div>
+            <label class="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" wire:model="reportBlock" class="rounded border-gray-300" /> Also block {{ $this->other?->name }}</label>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold text-white rounded-lg bg-[#D93C3F] hover:bg-[#bf3033]">Send report</button>
+        </form>
+    @endif
+
     {{-- The card being discussed --}}
     @if ($this->card)
         <div class="bg-white border border-gray-200 rounded-xl p-3 flex items-center gap-3 mb-4">
@@ -79,10 +112,6 @@
                 <button type="button" wire:click="$set('offerFormOpen', false)" class="px-4 py-2 text-sm text-gray-500">Cancel</button>
             </div>
         </form>
-    @endif
-
-    @if ($error)
-        <p class="text-sm text-red-600 mb-3">{{ $error }}</p>
     @endif
 
     {{-- Timeline --}}
@@ -154,11 +183,28 @@
     </div>
 
     {{-- Composer --}}
+    @if ($error)
+        <p role="alert" class="mb-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ $error }}</p>
+    @endif
+
+    @if ($this->standingNotice)
+        <p class="py-6 text-center text-sm text-gray-700">{{ $this->standingNotice }}</p>
+    @elseif (! auth()->user()->messaging_rules_accepted_at)
+        <div class="rounded-2xl border border-gray-200 bg-white p-5">
+            <h2 class="font-sans text-lg font-bold tracking-normal text-gray-900">Messaging rules</h2>
+            <x-messaging-rules class="mt-3" />
+            <button type="button" wire:click="acceptRules" class="mt-4 px-4 py-2.5 text-sm font-semibold text-white rounded-xl bg-[#D93C3F] hover:bg-[#bf3033]">I'm {{ config('messaging.minimum_age') }} or older and I agree</button>
+        </div>
+    @elseif ($this->hasBlockedOther)
+        <p class="py-6 text-center text-sm text-gray-600">You blocked {{ $this->other->name }}. Unblock them to send a message.</p>
+    @else
     <form wire:submit="send" class="flex items-end gap-2 sticky bottom-0 bg-white py-3">
         <label for="message-body" class="sr-only">Message</label>
         <textarea id="message-body" wire:model="body" rows="2" maxlength="2000"
                   class="flex-1 rounded-xl border border-gray-300 px-3 py-2 text-sm resize-none" placeholder="Write a message…"></textarea>
         <button type="submit" class="px-4 py-2.5 text-sm font-semibold text-white rounded-xl shrink-0" style="background-color:#D93C3F;">Send</button>
     </form>
+    <p class="text-xs text-gray-500">Text only. Never share passwords or codes, and never pay with gift cards or crypto.</p>
+    @endif
     @error('body') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
 </div>

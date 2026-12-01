@@ -3,6 +3,7 @@
 namespace App\Http\Resources\V1;
 
 use App\Models\Conversation;
+use App\Services\MessagingModerator;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -33,6 +34,9 @@ class ConversationResource extends JsonResource
 
                 return $return ? ['postal_mail_id' => $return->id, 'returned_date' => $return->returned_date->toDateString()] : null;
             }),
+            'i_blocked' => $other ? $user->hasBlocked($other) : false,
+            'standing_notice' => app(MessagingModerator::class)->standingNotice($user),
+            'rules_required' => $user->messaging_rules_accepted_at === null,
             'i_own_card' => $this->userCard?->user_id === $user->id,
             'card' => $this->whenLoaded('userCard', fn () => $this->userCard ? UserCardResource::make($this->userCard)->resolve($request) : null),
             'latest_message' => $this->whenLoaded('latestMessage', fn () => $this->latestMessage ? MessageResource::make($this->latestMessage)->resolve($request) : null),

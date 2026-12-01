@@ -2,14 +2,19 @@
 
 namespace App\Livewire;
 
+use App\Enums\MessageReportReason;
 use App\Enums\OfferStatus;
 use App\Enums\OfferType;
 use App\Exceptions\MarketplaceException;
 use App\Models\Conversation;
 use App\Services\MarketplaceService;
+use App\Services\MessageSafetyService;
+use App\Services\MessagingModerator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
@@ -30,6 +35,16 @@ class ShowConversation extends Component
     public string $offerNote = '';
 
     public string $error = '';
+
+    public string $notice = '';
+
+    public bool $reportOpen = false;
+
+    public string $reportReason = '';
+
+    public string $reportDetails = '';
+
+    public bool $reportBlock = true;
 
     /**
      * @var array<int, int> offer id => star rating being written
@@ -94,8 +109,9 @@ class ShowConversation extends Component
     {
         $this->validateOnly('body');
 
-        $this->attempt(fn () => $marketplace->sendMessage($this->conversation, auth()->user(), $this->body));
-        $this->body = '';
+        if ($this->attempt(fn () => $marketplace->sendMessage($this->conversation, auth()->user(), $this->body))) {
+            $this->body = '';
+        }
     }
 
     public function makeOffer(MarketplaceService $marketplace): void
@@ -151,6 +167,55 @@ class ShowConversation extends Component
             (int) $this->reviewRatings[$offerId],
             $this->reviewComments[$offerId] ?? null,
         ));
+    }
+
+    #[Computed]
+    public function hasBlockedOther(): bool
+    {
+        return $this->other !== null && auth()->user()->hasBlocked($this->other);
+    }
+
+    #[Computed]
+    public function standingNotice(): ?string
+    {
+        return app(MessagingModerator::class)->standingNotice(auth()->user());
+    }
+
+    public function acceptRules(MessagingModerator $moderator): void
+    {
+        $moderator->acceptRules(auth()->user());
+    }
+
+    public function toggleBlock(MessageSafetyService $safety): void
+    {
+        abort_unless($this->other, 404);
+
+        $blocked = $this->hasBlockedOther;
+        $blocked ? $safety->unblock(auth()->user(), $this->other) : $safety->block(auth()->user(), $this->other);
+
+        $this->error = '';
+        $this->notice = $blocked ? "You unblocked {$this->other->name}." : "You blocked {$this->other->name}. Neither of you can message the other.";
+        unset($this->hasBlockedOther, $this->timeline);
+    }
+
+    public function report(MessageSafetyService $safety): void
+    {
+        $this->validate([
+            'reportReason' => ['required', Rule::enum(MessageReportReason::class)->except([MessageReportReason::Automatic])],
+            'reportDetails' => ['nullable', 'string', 'max:1000'],
+        ], ['reportReason.required' => 'Choose a reason.']);
+
+        abort_unless(RateLimiter::attempt('report-conversation:' . auth()->id(), 10, fn () => true), 429);
+
+        $safety->report($this->conversation, auth()->user(), MessageReportReason::from($this->reportReason), $this->reportDetails);
+
+        if ($this->reportBlock && $this->other) {
+            $safety->block(auth()->user(), $this->other);
+        }
+
+        $this->reset('reportOpen', 'reportReason', 'reportDetails');
+        $this->notice = 'Thanks. Our team will review this conversation.';
+        unset($this->hasBlockedOther, $this->timeline);
     }
 
     #[Computed]

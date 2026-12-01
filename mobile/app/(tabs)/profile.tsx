@@ -9,6 +9,7 @@ import { ListingSheet } from '@/components/collection/ListingSheet';
 import { PackGrid } from '@/components/collection/PackGrid';
 import { TrackedSetRow } from '@/components/collection/TrackedSetRow';
 import { UpgradeCard } from '@/components/profile/UpgradeCard';
+import { VerifyEmailCard } from '@/components/profile/VerifyEmailCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Pill } from '@/components/ui/Pill';
 import { Text, TextInput } from '@/components/ui/Text';
@@ -93,6 +94,8 @@ export default function ProfileScreen() {
           </Pressable>
         </View>
       </View>
+
+      {!user.email_verified && <VerifyEmailCard email={user.email} onCheck={refreshUser} />}
 
       {!user.is_pro && !showUpgrade && (
         <Pressable accessibilityRole="button" style={styles.upgradeBanner} onPress={() => setShowUpgrade(true)}>

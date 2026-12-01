@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1;
 
+use App\Enums\MessagePrivacy;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -31,6 +32,8 @@ class UserProfileResource extends JsonResource
             'free_scan_limit' => (int) config('knuckleball.pro.free_scan_limit'),
             'remaining_free_scans' => $this->remainingFreeScans(),
             'revenuecat_app_user_id' => $this->revenueCatAppUserId(),
+            'email_verified' => $this->hasVerifiedEmail(),
+            'message_privacy' => ($this->message_privacy ?? MessagePrivacy::Everyone)->value,
             'has_push_token' => filled($this->expo_push_token),
         ];
     }

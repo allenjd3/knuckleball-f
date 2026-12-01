@@ -74,7 +74,7 @@ export default function RegisterScreen() {
               />
             </Field>
             <Field label="Password" error={errors.password}>
-              <TextInput style={styles.input} placeholder="At least 8 characters" placeholderTextColor="rgba(255,255,255,0.7)" selectionColor="#fff" secureTextEntry autoComplete="new-password" textContentType="newPassword" value={password} onChangeText={setPassword} />
+              <TextInput style={styles.input} placeholder="8 or more, with a number" placeholderTextColor="rgba(255,255,255,0.7)" selectionColor="#fff" secureTextEntry autoComplete="new-password" textContentType="newPassword" value={password} onChangeText={setPassword} />
             </Field>
             <Field label="Confirm password">
               <TextInput style={styles.input} placeholder="Type it again" placeholderTextColor="rgba(255,255,255,0.7)" selectionColor="#fff" secureTextEntry autoComplete="new-password" textContentType="newPassword" value={confirmation} onChangeText={setConfirmation} onSubmitEditing={submit} />

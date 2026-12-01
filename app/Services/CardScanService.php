@@ -6,6 +6,7 @@ use App\Enums\SetGoalType;
 use App\Enums\TtmStatus;
 use App\Enums\UserCardSource;
 use App\Exceptions\CardNotRecognizedException;
+use App\Exceptions\EmailNotVerifiedException;
 use App\Exceptions\FreeScanLimitReachedException;
 use App\Models\User;
 use App\Models\UserCard;
@@ -35,6 +36,10 @@ class CardScanService
      */
     public function scan(User $user, UploadedFile $image, ?string $storageLocation = null, bool $autoAddToSet = true, bool $isSigned = false): array
     {
+        if (! $user->hasVerifiedEmail()) {
+            throw new EmailNotVerifiedException;
+        }
+
         if ($user->hasReachedFreeScanLimit()) {
             throw new FreeScanLimitReachedException((int) config('knuckleball.pro.free_scan_limit'));
         }

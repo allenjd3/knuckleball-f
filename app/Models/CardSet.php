@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\SetEntryStatus;
 use App\Observers\CardSetObserver;
+use App\Traits\KeepsTextFamilyFriendly;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -21,6 +22,7 @@ class CardSet extends Model
 {
     use HasFactory;
     use HasSlug;
+    use KeepsTextFamilyFriendly;
 
     public const array SPORTS = [
         'baseball', 'basketball', 'football', 'hockey', 'soccer', 'wrestling', 'golf', 'tennis', 'racing', 'boxing', 'mma',
@@ -197,5 +199,13 @@ class CardSet extends Model
             'year' => 'integer',
             'total_card_count' => 'integer',
         ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function familyFriendlyAttributes(): array
+    {
+        return $this->isCatalogSet() ? [] : ['name', 'description'];
     }
 }

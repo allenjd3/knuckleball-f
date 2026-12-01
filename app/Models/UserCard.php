@@ -6,6 +6,7 @@ use App\Enums\CollectionItemType;
 use App\Enums\TtmStatus;
 use App\Enums\UserCardSource;
 use App\Observers\UserCardObserver;
+use App\Traits\KeepsTextFamilyFriendly;
 use Database\Factories\UserCardFactory;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,6 +23,7 @@ class UserCard extends Model
 {
     /** @use HasFactory<UserCardFactory> */
     use HasFactory;
+    use KeepsTextFamilyFriendly;
 
     protected $guarded = [];
 
@@ -159,5 +161,13 @@ class UserCard extends Model
             'sent_at' => 'datetime',
             'returned_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function familyFriendlyAttributes(): array
+    {
+        return ['story_note', 'trade_sale_note'];
     }
 }

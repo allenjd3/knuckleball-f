@@ -1,4 +1,5 @@
-import { Link, useFocusEffect } from 'expo-router';
+import { Link, Stack, useFocusEffect } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
 import { FlatList, Image, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
@@ -28,21 +29,41 @@ export default function MessagesInboxScreen() {
   );
 
   return (
-    <FlatList
-      style={styles.screen}
-      data={conversations}
-      keyExtractor={(item) => String(item.id)}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
-      renderItem={({ item }) => <InboxRow conversation={item} />}
-      ListEmptyComponent={
-        loading ? undefined : (
-          <EmptyState
-            title="No conversations yet."
-            message="Find a card under Available from Members on a player's page at knuckleball.app and message the owner."
-          />
-        )
-      }
-    />
+    <>
+      <Stack.Screen options={{ headerRight: NewMessageButton }} />
+      <FlatList
+        style={styles.screen}
+        data={conversations}
+        keyExtractor={(item) => String(item.id)}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
+        renderItem={({ item }) => <InboxRow conversation={item} />}
+        ListEmptyComponent={
+          loading ? undefined : (
+            <EmptyState
+              title="No conversations yet."
+              message="Tap the pencil to find a member and say hello."
+            />
+          )
+        }
+      />
+    </>
+  );
+}
+
+function NewMessageButton() {
+  return (
+    <View style={styles.actions}>
+      <Link href="/messages/settings" asChild>
+        <Pressable accessibilityRole="link" accessibilityLabel="Message settings" hitSlop={8}>
+          <SymbolView name={{ ios: 'gearshape', android: 'settings', web: 'settings' }} tintColor={Brand.ink} size={24} />
+        </Pressable>
+      </Link>
+      <Link href="/messages/new" asChild>
+        <Pressable accessibilityRole="link" accessibilityLabel="New message" hitSlop={8}>
+          <SymbolView name={{ ios: 'square.and.pencil', android: 'edit_square', web: 'edit_square' }} tintColor={Brand.red} size={24} />
+        </Pressable>
+      </Link>
+    </View>
   );
 }
 
@@ -82,6 +103,7 @@ function InboxRow({ conversation }: { conversation: ConversationSummary }) {
 }
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 20 },
   screen: { flex: 1, backgroundColor: Brand.canvas },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: Brand.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.border },
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#F3F4F6' },

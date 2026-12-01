@@ -56,6 +56,20 @@
         <div class="min-h-screen flex flex-col">
             @livewire('navigation-menu')
 
+            @auth
+                @unless (auth()->user()->hasVerifiedEmail())
+                    <div class="bg-amber-50 border-b border-amber-200">
+                        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-amber-900">
+                            <p>{{ session('status') === 'verification-link-sent' ? 'We sent a new link to ' . auth()->user()->email . '.' : 'Confirm your email to see addresses, post, scan and message. Check your inbox for the link.' }}</p>
+                            <form method="POST" action="{{ route('verification.send') }}">
+                                @csrf
+                                <button type="submit" class="font-semibold underline">Send the link again</button>
+                            </form>
+                        </div>
+                    </div>
+                @endunless
+            @endauth
+
             <main class="grow">
                 {{ $slot }}
             </main>

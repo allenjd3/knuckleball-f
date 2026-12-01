@@ -18,6 +18,11 @@ class SendMessageRequest extends FormRequest
     {
         return [
             'body' => ['required', 'string', 'max:2000'],
+            'image' => ['prohibited'],
+            'images' => ['prohibited'],
+            'attachment' => ['prohibited'],
+            'attachments' => ['prohibited'],
+            'file' => ['prohibited'],
         ];
     }
 
@@ -28,6 +33,7 @@ class SendMessageRequest extends FormRequest
     {
         return [
             'body.required' => 'Write a message first.',
+            'prohibited' => "Images can't be shared in messages.",
         ];
     }
 }

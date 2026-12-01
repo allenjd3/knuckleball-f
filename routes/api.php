@@ -4,7 +4,10 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CardScanController;
 use App\Http\Controllers\Api\V1\CollectionController;
 use App\Http\Controllers\Api\V1\ConversationController;
+use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\EntitlementWebhookController;
+use App\Http\Controllers\Api\V1\MemberController;
+use App\Http\Controllers\Api\V1\MessageSafetyController;
 use App\Http\Controllers\Api\V1\PackController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\SetController;
@@ -18,13 +21,14 @@ Route::get('user', function (Request $request) {
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:6,1')->name('auth.login');
-    Route::post('auth/register', [AuthController::class, 'register'])->middleware('throttle:5,60')->name('auth.register');
+    Route::post('auth/register', [AuthController::class, 'register'])->middleware(['throttle:5,60', 'throttle:signup-day'])->name('auth.register');
     Route::post('webhooks/entitlements', EntitlementWebhookController::class)->name('webhooks.entitlements');
     Route::get('trends/recent-returns', [TrendsController::class, 'recentReturns'])->name('trends.recent-returns');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::post('auth/push-token', [AuthController::class, 'pushToken'])->name('auth.push-token');
+        Route::post('email/verification-notification', [EmailVerificationController::class, 'store'])->middleware('throttle:3,10')->name('verification.send');
         Route::get('me', [AuthController::class, 'me'])->name('me');
         Route::get('me/mail', [ProfileController::class, 'mail'])->name('me.mail');
         Route::post('me/mail/{mail}/pin', [ProfileController::class, 'togglePin'])->name('me.mail.pin');
@@ -53,6 +57,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('packs/{pack}/copy', [PackController::class, 'copy'])->name('packs.copy');
         Route::post('packs/{pack}/items', [PackController::class, 'storeItem'])->name('packs.items.store');
 
+        Route::get('members', [MemberController::class, 'index'])->middleware('throttle:60,1')->name('members.index');
+        Route::get('blocks', [MessageSafetyController::class, 'blocked'])->name('blocks.index');
+        Route::post('members/{member}/block', [MessageSafetyController::class, 'block'])->middleware('throttle:30,1')->name('members.block');
+        Route::delete('members/{member}/block', [MessageSafetyController::class, 'unblock'])->name('members.unblock');
+        Route::post('me/messaging-rules', [MessageSafetyController::class, 'acceptRules'])->name('me.messaging-rules');
+        Route::patch('me/message-privacy', [MessageSafetyController::class, 'updatePrivacy'])->name('me.message-privacy');
+        Route::post('conversations/{conversation}/report', [MessageSafetyController::class, 'report'])->middleware('throttle:10,1')->name('conversations.report');
         Route::get('conversations', [ConversationController::class, 'index'])->name('conversations.index');
         Route::post('conversations', [ConversationController::class, 'store'])->middleware('throttle:30,1')->name('conversations.store');
         Route::get('conversations/{conversation}', [ConversationController::class, 'show'])->name('conversations.show');
