@@ -85,6 +85,9 @@ function RootLayoutNav() {
           <Stack.Screen name="sets/[id]" options={{ title: 'Set Checklist' }} />
           <Stack.Screen name="packs/[id]" options={{ title: 'Pack' }} />
           <Stack.Screen name="messages/index" options={{ title: 'Messages' }} />
+          <Stack.Screen name="messages/settings" options={{ title: 'Message Settings' }} />
+          <Stack.Screen name="messages/report" options={{ title: 'Report' }} />
+          <Stack.Screen name="messages/new" options={{ title: 'New Message' }} />
           <Stack.Screen name="messages/[id]" options={{ title: 'Messages' }} />
         </Stack.Protected>
         <Stack.Protected guard={status !== 'signedIn'}>

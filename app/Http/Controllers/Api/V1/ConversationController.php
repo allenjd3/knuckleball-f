@@ -29,6 +29,7 @@ class ConversationController extends Controller
     {
         $conversations = Conversation::query()
             ->forUser($request->user())
+            ->started()
             ->with(['participants', 'latestMessage.user', 'userCard.player.media', 'userCard.cardSet'])
             ->orderByDesc('last_message_at')
             ->orderByDesc('id')

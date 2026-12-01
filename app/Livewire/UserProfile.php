@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Enums\CollectionItemType;
 use App\Enums\TtmStatus;
+use App\Exceptions\MarketplaceException;
 use App\Filament\Imports\PostalMailImporter;
 use App\Forms\Schema\CollectionItemForm;
 use App\Models\CardSet;
@@ -33,6 +34,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Collection;
@@ -466,7 +468,11 @@ class UserProfile extends Component implements HasActions, HasForms
     {
         abort_unless(auth()->check() && ! $this->isOwner, 403);
 
-        $this->redirect($marketplace->conversationWith(auth()->user(), $this->user)->path());
+        try {
+            $this->redirect($marketplace->conversationWith(auth()->user(), $this->user)->path());
+        } catch (MarketplaceException $exception) {
+            Notification::make()->title($exception->getMessage())->warning()->send();
+        }
     }
 
     public function unfollow(): void

@@ -38,6 +38,7 @@ class UserFactory extends Factory
             'profile_photo_path' => null,
             'current_team_id' => null,
             'published_at' => now()->subMonth(),
+            'messaging_rules_accepted_at' => now()->subMonth(),
             'role' => Role::USER,
         ];
     }

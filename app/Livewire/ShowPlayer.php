@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Exceptions\MarketplaceException;
 use App\Forms\Schema\CollectionItemForm;
 use App\Forms\Schema\FeeForm;
 use App\Forms\Schema\PostalMailForm;
@@ -27,6 +28,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -225,7 +227,11 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
         $card = $this->cardsAvailableFromMembers->firstWhere('id', $cardId);
         abort_unless($card, 404);
 
-        $this->redirect($marketplace->conversationAbout(auth()->user(), $card)->path());
+        try {
+            $this->redirect($marketplace->conversationAbout(auth()->user(), $card)->path());
+        } catch (MarketplaceException $exception) {
+            Notification::make()->title($exception->getMessage())->warning()->send();
+        }
     }
 
     /**

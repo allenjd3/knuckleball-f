@@ -125,7 +125,9 @@ test('people can create an account from the app and are signed in', function () 
         ->assertJsonPath('user.is_pro', false);
 
     $user = User::where('email', 'new@example.com')->sole();
-    expect($user->isPublished())->toBeTrue()
+    expect($user->hasVerifiedEmail())->toBeFalse()
+        ->and($user->isPublished())->toBeFalse()
+        ->and($user->published_at)->not->toBeNull()
         ->and(Hash::check('a-strong-passphrase-123', $user->password))->toBeTrue();
 
     $this->withToken($response->json('token'))->getJson(route('api.v1.me'))->assertJsonPath('data.email', 'new@example.com');

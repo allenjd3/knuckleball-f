@@ -25,6 +25,7 @@ class CreateSuperUserCommand extends Command
 
         $user->role = Role::ADMIN;
         $user->published_at = now();
+        $user->email_verified_at = now();
 
         if ($user->save()) {
             $this->info('Successfully created user- ' . $user->id);

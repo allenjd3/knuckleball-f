@@ -1,9 +1,10 @@
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { MessagingRules } from '@/components/messages/MessagingRules';
 import { OfferCard } from '@/components/messages/OfferCard';
 import { OfferSheet, type OfferInput } from '@/components/messages/OfferSheet';
 import { StatusPill } from '@/components/ui/StatusPill';
@@ -72,6 +73,21 @@ export default function ConversationScreen() {
     if (!sent) setDraft(body);
   }
 
+  function toggleBlock() {
+    if (!conversation?.other) return;
+    const { id: memberId, name } = conversation.other;
+
+    if (conversation.i_blocked) {
+      run(() => api.safety.unblock(memberId));
+      return;
+    }
+
+    Alert.alert(`Block ${name}?`, 'Neither of you will be able to message the other.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Block', style: 'destructive', onPress: () => run(() => api.safety.block(memberId)) },
+    ]);
+  }
+
   const card = conversation?.card;
   const other = conversation?.other;
   const dealAgreed = conversation?.offers.some((offer) => offer.status === 'accepted' || offer.status === 'completed') ?? false;
@@ -82,9 +98,20 @@ export default function ConversationScreen() {
       <Stack.Screen options={{ title: other?.name ?? 'Messages' }} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90} style={styles.screen}>
         {other && (
-          <Text style={styles.reputation}>
-            @{other.handle} · {other.reputation.label}
-          </Text>
+          <View style={styles.memberBar}>
+            <Text numberOfLines={1} style={styles.reputation}>
+              @{other.handle} · {other.reputation.label}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => router.push({ pathname: '/messages/report', params: { id: String(conversationId), name: other.name } })}>
+              <Text style={styles.memberAction}>Report</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={toggleBlock}>
+              <Text style={styles.memberAction}>{conversation?.i_blocked ? 'Unblock' : 'Block'}</Text>
+            </Pressable>
+          </View>
         )}
         {card && (
           <View style={styles.cardBar}>
@@ -145,20 +172,28 @@ export default function ConversationScreen() {
           ListEmptyComponent={<Text style={styles.empty}>Say hello to start the conversation.</Text>}
         />
 
-        <View style={styles.composer}>
-          <TextInput
-            style={styles.input}
-            value={draft}
-            onChangeText={setDraft}
-            placeholder="Write a message…"
-            multiline
-            maxLength={2000}
-            accessibilityLabel="Message"
-          />
-          <Pressable accessibilityRole="button" style={[styles.send, !draft.trim() && styles.sendDisabled]} onPress={send} disabled={!draft.trim()}>
-            <Text style={styles.sendText}>Send</Text>
-          </Pressable>
-        </View>
+        {conversation?.standing_notice ? (
+          <Text style={styles.blocked}>{conversation.standing_notice}</Text>
+        ) : conversation?.rules_required ? (
+          <MessagingRules onAccept={() => run(() => api.safety.acceptRules())} />
+        ) : conversation?.i_blocked ? (
+          <Text style={styles.blocked}>{`You blocked ${other?.name ?? 'this member'}. Unblock them to send a message.`}</Text>
+        ) : (
+          <View style={styles.composer}>
+            <TextInput
+              style={styles.input}
+              value={draft}
+              onChangeText={setDraft}
+              placeholder="Write a message…"
+              multiline
+              maxLength={2000}
+              accessibilityLabel="Message"
+            />
+            <Pressable accessibilityRole="button" style={[styles.send, !draft.trim() && styles.sendDisabled]} onPress={send} disabled={!draft.trim()}>
+              <Text style={styles.sendText}>Send</Text>
+            </Pressable>
+          </View>
+        )}
       </KeyboardAvoidingView>
 
       <OfferSheet
@@ -173,7 +208,10 @@ export default function ConversationScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.canvas },
-  reputation: { fontSize: 12, color: Brand.muted, paddingHorizontal: 16, paddingTop: 10 },
+  memberBar: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 16, paddingTop: 10 },
+  memberAction: { fontSize: 13, fontWeight: '700', color: Brand.muted },
+  blocked: { padding: 18, textAlign: 'center', fontSize: 14, color: Brand.muted },
+  reputation: { flex: 1, fontSize: 12, color: Brand.muted },
   cardBar: { flexDirection: 'row', gap: 10, margin: 12, marginBottom: 4, padding: 12, borderRadius: 12, backgroundColor: Brand.surface, borderWidth: 1, borderColor: Brand.border },
   cardBody: { flex: 1, minWidth: 0 },
   cardTitle: { fontSize: 15, fontWeight: '700', color: Brand.ink },

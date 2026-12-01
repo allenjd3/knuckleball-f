@@ -6,6 +6,7 @@ use App\Actions\UpdateFeedItem;
 use App\Events\PostalMailDeleted;
 use App\Jobs\GenerateReturnCard;
 use App\Observers\PostalMailObserver;
+use App\Traits\KeepsTextFamilyFriendly;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 class PostalMail extends Model
 {
     use HasFactory;
+    use KeepsTextFamilyFriendly;
 
     public const int MAX_PINNED = 6;
 
@@ -173,5 +175,13 @@ class PostalMail extends Model
             'is_failed' => 'boolean',
             'pinned_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function familyFriendlyAttributes(): array
+    {
+        return ['comment', 'story_note'];
     }
 }

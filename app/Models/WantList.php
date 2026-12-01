@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Notifications\WantListPlayerAdded;
+use App\Traits\KeepsTextFamilyFriendly;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +16,7 @@ class WantList extends Model
 {
     use HasFactory;
     use HasSlug;
+    use KeepsTextFamilyFriendly;
 
     protected $guarded = [];
 
@@ -76,5 +78,13 @@ class WantList extends Model
         return SlugOptions::create()
             ->generateSlugsFrom('name')
             ->saveSlugsTo('slug');
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function familyFriendlyAttributes(): array
+    {
+        return ['name', 'description'];
     }
 }

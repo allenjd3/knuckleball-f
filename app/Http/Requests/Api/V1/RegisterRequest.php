@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api\V1;
 
 use App\Actions\Fortify\PasswordValidationRules;
+use App\Rules\SignupEmail;
 use Illuminate\Foundation\Http\FormRequest;
 
 class RegisterRequest extends FormRequest
@@ -24,9 +25,10 @@ class RegisterRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users', new SignupEmail],
             'password' => $this->passwordRules(),
             'device_name' => ['required', 'string', 'max:255'],
+            'website' => ['prohibited'],
         ];
     }
 

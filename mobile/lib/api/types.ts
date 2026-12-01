@@ -28,6 +28,8 @@ export interface UserProfile {
   free_scan_limit: number;
   remaining_free_scans: number | null;
   revenuecat_app_user_id: string;
+  email_verified: boolean;
+  message_privacy: MessagePrivacy;
   has_push_token: boolean;
 }
 
@@ -291,6 +293,16 @@ export interface Reputation {
   label: string;
 }
 
+export type MessagePrivacy = 'everyone' | 'following' | 'no_one';
+export type MessageReportReason = 'harassment' | 'inappropriate' | 'scam' | 'spam' | 'other';
+
+export interface MemberSummary {
+  id: number;
+  name: string;
+  handle: string;
+  profile_photo_url: string;
+}
+
 export interface ChatMessage {
   id: number;
   body: string;
@@ -315,6 +327,9 @@ export interface Offer {
 
 export interface ConversationSummary {
   id: number;
+  i_blocked: boolean;
+  standing_notice: string | null;
+  rules_required: boolean;
   i_own_card: boolean;
   other: { id: number; name: string; handle: string; profile_photo_url: string; reputation: Reputation } | null;
   card?: UserCard | null;

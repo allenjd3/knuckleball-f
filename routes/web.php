@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ConfirmEmailController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PrintMailController;
 use App\Http\Controllers\ReturnCardController;
@@ -42,6 +43,7 @@ use App\Services\CollectionCsvExporter;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+Route::get('confirm-email/{user}/{hash}', ConfirmEmailController::class)->middleware(['signed', 'throttle:12,1'])->name('email.confirm');
 Route::view('dmca', 'dmca')->name('dmca');
 Route::get('feed', UserFeed::class)->name('users.feed');
 Route::get('trending', TrendingFeed::class)->name('users.trending');

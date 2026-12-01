@@ -24,6 +24,11 @@ use Illuminate\Support\Str;
  */
 class MarketplaceService
 {
+    public function __construct(
+        private MessageSafetyService $safety,
+        private MessagingModerator $moderator,
+    ) {}
+
     /**
      * Open (or reuse) the conversation between a buyer and the owner of a listed card.
      */
@@ -37,6 +42,12 @@ class MarketplaceService
             throw new MarketplaceException('That card is no longer listed for sale or trade.');
         }
 
+        if ($notice = $this->moderator->standingNotice($buyer)) {
+            throw new MarketplaceException($notice);
+        }
+
+        $this->safety->ensureNotBlocked($buyer, $card->user);
+
         return $this->findOrCreate($buyer, $card->user, $card);
     }
 
@@ -49,6 +60,18 @@ class MarketplaceService
             throw new MarketplaceException("You can't message yourself.");
         }
 
+        $existing = $this->existing($from, $to, null);
+
+        if ($existing) {
+            return $existing;
+        }
+
+        if ($notice = $this->moderator->standingNotice($from)) {
+            throw new MarketplaceException($notice);
+        }
+
+        $this->safety->ensureCanStart($from, $to);
+
         return $this->findOrCreate($from, $to, null);
     }
 
@@ -60,6 +83,11 @@ class MarketplaceService
         if ($body === '') {
             throw new MarketplaceException('Write a message first.');
         }
+
+        $this->moderator->ensureGoodStanding($sender);
+        $this->safety->ensureCanWrite($conversation, $sender);
+        $this->moderator->ensureAllowed($body, $sender, $conversation);
+        $this->moderator->ensureMayWrite($conversation, $sender, $body);
 
         $message = DB::transaction(function () use ($conversation, $sender, $body) {
             $message = $conversation->messages()->create(['user_id' => $sender->id, 'body' => $body]);
@@ -101,6 +129,10 @@ class MarketplaceService
         if ($type === OfferType::Trade && blank($tradeNote)) {
             throw new MarketplaceException('Describe what you would trade.');
         }
+
+        $this->moderator->ensureGoodStanding($buyer);
+        $this->safety->ensureNotBlocked($buyer, $card->user);
+        $this->moderator->ensureAllowed($tradeNote, $buyer, $conversation);
 
         $offer = DB::transaction(function () use ($conversation, $buyer, $card, $type, $amount, $tradeNote) {
             $conversation->offers()
@@ -204,6 +236,8 @@ class MarketplaceService
             throw new MarketplaceException('Choose a rating from 1 to 5.');
         }
 
+        $this->moderator->ensureAllowed($comment, $reviewer, $offer->conversation);
+
         if ($offer->reviews()->where('reviewer_id', $reviewer->id)->exists()) {
             throw new MarketplaceException("You've already reviewed this deal.");
         }
@@ -218,15 +252,13 @@ class MarketplaceService
 
     private function findOrCreate(User $starter, User $other, ?UserCard $card): Conversation
     {
-        $existing = Conversation::query()
-            ->where('user_card_id', $card?->id)
-            ->whereHas('participants', fn ($q) => $q->whereKey($starter->id))
-            ->whereHas('participants', fn ($q) => $q->whereKey($other->id))
-            ->first();
+        $existing = $this->existing($starter, $other, $card);
 
         if ($existing) {
             return $existing;
         }
+
+        $this->moderator->ensureMayStart($starter);
 
         return DB::transaction(function () use ($starter, $other, $card) {
             $conversation = Conversation::create(['user_card_id' => $card?->id]);
@@ -234,6 +266,15 @@ class MarketplaceService
 
             return $conversation;
         });
+    }
+
+    private function existing(User $starter, User $other, ?UserCard $card): ?Conversation
+    {
+        return Conversation::query()
+            ->where('user_card_id', $card?->id)
+            ->whereHas('participants', fn ($q) => $q->whereKey($starter->id))
+            ->whereHas('participants', fn ($q) => $q->whereKey($other->id))
+            ->first();
     }
 
     private function ensureParticipant(Conversation $conversation, User $user): void

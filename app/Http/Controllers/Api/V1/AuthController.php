@@ -8,6 +8,7 @@ use App\Http\Requests\Api\V1\PushTokenRequest;
 use App\Http\Requests\Api\V1\RegisterRequest;
 use App\Http\Resources\V1\UserProfileResource;
 use App\Models\User;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -51,6 +52,8 @@ class AuthController extends Controller
             'password' => Hash::make($request->string('password')),
             'published_at' => now(),
         ]);
+
+        event(new Registered($user));
 
         return response()->json([
             'token' => $user->createToken($request->string('device_name'))->plainTextToken,

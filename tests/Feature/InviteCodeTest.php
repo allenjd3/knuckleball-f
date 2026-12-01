@@ -38,7 +38,7 @@ test('a user cannot register with a failed turnstile response', function () {
     ])->assertInvalid('cf-turnstile-response');
 });
 
-test('a new user is published as soon as they register', function () {
+test('a new user is published once they confirm their email', function () {
     $fake = Turnstile::fake();
 
     $this->post(route('register'), [
@@ -49,5 +49,9 @@ test('a new user is published as soon as they register', function () {
         'cf-turnstile-response' => $fake->dummy(),
     ])->assertValid();
 
-    expect(User::firstWhere('name', 'Joe Schmo')->isPublished())->toBeTrue();
+    $newUser = User::firstWhere('name', 'Joe Schmo');
+    expect($newUser->isPublished())->toBeFalse();
+
+    $newUser->markEmailAsVerified();
+    expect($newUser->isPublished())->toBeTrue();
 });

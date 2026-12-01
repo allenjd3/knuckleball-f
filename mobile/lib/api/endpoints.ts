@@ -12,6 +12,9 @@ import type {
   OfferAction,
   CollectionPage,
   LoginResponse,
+  MemberSummary,
+  MessagePrivacy,
+  MessageReportReason,
   MostLikelyReturn,
   Pack,
   PackItem,
@@ -38,6 +41,7 @@ export const auth = {
   register: (input: { name: string; email: string; password: string; password_confirmation: string; device_name: string }) =>
     request<LoginResponse>('/auth/register', { method: 'POST', body: input }),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
+  resendVerification: () => request<void>('/email/verification-notification', { method: 'POST' }),
   me: (signal?: AbortSignal) => request<{ data: UserProfile }>('/me', { signal }).then((response) => response.data),
   registerPushToken: (token: string | null) =>
     request<{ registered: boolean }>('/auth/push-token', { method: 'POST', body: { expo_push_token: token } }),
@@ -75,9 +79,27 @@ export const collection = {
   listDuplicates: () => request<{ listed: number }>('/collection/duplicates/list', { method: 'POST' }).then((response) => response.listed),
 };
 
+export const members = {
+  search: (q: string, signal?: AbortSignal) =>
+    request<{ data: MemberSummary[] }>('/members', { query: { q }, signal }).then((response) => response.data),
+};
+
+export const safety = {
+  blocked: () => request<{ data: MemberSummary[] }>('/blocks').then((response) => response.data),
+  block: (memberId: number) => request<void>(`/members/${memberId}/block`, { method: 'POST' }),
+  unblock: (memberId: number) => request<void>(`/members/${memberId}/block`, { method: 'DELETE' }),
+  report: (conversationId: number, report: { reason: MessageReportReason; details: string | null; block: boolean }) =>
+    request<{ data: { id: number } }>(`/conversations/${conversationId}/report`, { method: 'POST', body: report }),
+  acceptRules: () => request<void>('/me/messaging-rules', { method: 'POST' }),
+  setPrivacy: (privacy: MessagePrivacy) =>
+    request<{ data: { message_privacy: MessagePrivacy } }>('/me/message-privacy', { method: 'PATCH', body: { message_privacy: privacy } }),
+};
+
 export const conversations = {
   list: () =>
     request<Paginated<ConversationSummary> & { meta: { unread_conversations: number } }>('/conversations'),
+  startWith: (userId: number) =>
+    request<{ data: ConversationSummary }>('/conversations', { method: 'POST', body: { user_id: userId } }).then((response) => response.data),
   startAboutCard: (userCardId: number) =>
     request<{ data: ConversationSummary }>('/conversations', { method: 'POST', body: { user_card_id: userCardId } }).then((response) => response.data),
   show: (id: number) => request<{ data: ConversationDetail }>(`/conversations/${id}`).then((response) => response.data),

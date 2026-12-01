@@ -48,6 +48,15 @@ class Conversation extends Model
         return $query->whereHas('participants', fn (Builder $q) => $q->whereKey($user->id));
     }
 
+    /**
+     * Threads with at least one message or offer, so opening a blank
+     * conversation never lands in the other member's inbox.
+     */
+    public function scopeStarted(Builder $query): Builder
+    {
+        return $query->whereNotNull('last_message_at');
+    }
+
     public function hasParticipant(User $user): bool
     {
         return $this->participants()->whereKey($user->id)->exists();
