@@ -66,7 +66,14 @@ function RootLayoutNav() {
 
   return (
     <ThemeProvider value={theme}>
-      <Stack screenOptions={{ headerTitleStyle: { fontFamily: Fonts.display } }}>
+      <Stack
+        screenOptions={{
+          headerTitleStyle: { fontFamily: Fonts.display },
+          headerBackButtonDisplayMode: 'minimal',
+          // iOS 26 headers are see-through by default, which hides the top of each screen.
+          headerTransparent: false,
+          headerStyle: { backgroundColor: Brand.surface },
+        }}>
         <Stack.Protected guard={status === 'signedIn'}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="cards/[id]" options={{ title: 'Card' }} />
