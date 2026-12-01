@@ -18,6 +18,10 @@ class UserCardResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'item_type' => $this->item_type->value,
+            'item_type_label' => $this->item_type->label(),
+            'story_note' => $this->story_note,
+            'is_custom_private' => $this->is_custom_private,
             'player_name' => $this->displayName(),
             'player' => PlayerSummaryResource::make($this->whenLoaded('player')),
             'card_set' => CardSetResource::make($this->whenLoaded('cardSet')),

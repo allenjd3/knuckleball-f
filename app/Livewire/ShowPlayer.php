@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Forms\Schema\CollectionItemForm;
 use App\Forms\Schema\FeeForm;
 use App\Forms\Schema\PostalMailForm;
 use App\Models\Address;
@@ -369,6 +370,7 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
                         Toggle::make('is_failed')
                             ->label('Failed to return'),
                         Textarea::make('comment')->maxLength(255),
+                        CollectionItemForm::storyNote(),
                     ])->using(function (array $data, Model $record) {
                         $record->update($data);
 

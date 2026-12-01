@@ -44,6 +44,7 @@ class PostalMailForm
             Toggle::make('is_failed')
                 ->label('Failed to return?'),
             Textarea::make('comment')->maxLength(255),
+            CollectionItemForm::storyNote(),
         ];
     }
 

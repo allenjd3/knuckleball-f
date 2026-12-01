@@ -2,8 +2,10 @@
 
 namespace App\Livewire;
 
+use App\Enums\CollectionItemType;
 use App\Enums\TtmStatus;
 use App\Filament\Imports\PostalMailImporter;
+use App\Forms\Schema\CollectionItemForm;
 use App\Models\CardSet;
 use App\Models\Feed;
 use App\Models\Pack;
@@ -35,6 +37,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -56,6 +59,9 @@ class UserProfile extends Component implements HasActions, HasForms
 
     #[Url(as: 'view')]
     public string $collectionView = 'cards';
+
+    #[Url(as: 'type')]
+    public string $itemFilter = 'all';
 
     #[Url(as: 'cards')]
     public string $cardFilter = 'all';
@@ -83,6 +89,12 @@ class UserProfile extends Component implements HasActions, HasForms
             $this->cardFilter = 'all';
         }
 
+        $this->resetPage('cardsPage');
+    }
+
+    public function setItemFilter(string $filter): void
+    {
+        $this->itemFilter = $filter;
         $this->resetPage('cardsPage');
     }
 
@@ -120,6 +132,8 @@ class UserProfile extends Component implements HasActions, HasForms
     public function collectionCards()
     {
         return $this->user->userCards()
+            ->visibleTo(auth()->user())
+            ->whereIn('item_type', (CollectionItemType::filters()[$this->itemFilter] ?? CollectionItemType::filters()['all'])['types'])
             ->with(['player', 'cardSet'])
             ->when($this->cardFilter === 'for_sale', fn ($query) => $query->where('is_for_sale_or_trade', true))
             ->when(
@@ -211,6 +225,7 @@ class UserProfile extends Component implements HasActions, HasForms
     public function collectionSummary(): array
     {
         $counts = $this->user->userCards()
+            ->tradingCards()
             ->selectRaw('ttm_status, count(*) as aggregate')
             ->groupBy('ttm_status')
             ->pluck('aggregate', 'ttm_status');
@@ -273,6 +288,40 @@ class UserProfile extends Component implements HasActions, HasForms
         });
 
         $this->refreshCollection();
+    }
+
+    #[On('collection-updated')]
+    public function refreshAfterAdding(): void
+    {
+        $this->refreshCollection();
+    }
+
+    public function editStoryAction(): Action
+    {
+        return Action::make('editStory')
+            ->modalHeading('Story in the Ink')
+            ->modalWidth('md')
+            ->modalSubmitActionLabel('Save')
+            ->fillForm(fn (array $arguments): array => [
+                'story_note' => $this->ownedCard((int) ($arguments['card'] ?? 0))->story_note,
+            ])
+            ->schema([CollectionItemForm::storyNote()])
+            ->action(function (array $data, array $arguments): void {
+                $this->ownedCard((int) ($arguments['card'] ?? 0))->update(['story_note' => $data['story_note'] ?? null]);
+                $this->refreshCollection();
+            });
+    }
+
+    public function deleteItemAction(): Action
+    {
+        return Action::make('deleteItem')
+            ->modalHeading('Remove this item?')
+            ->requiresConfirmation()
+            ->color('danger')
+            ->action(function (array $arguments): void {
+                $this->ownedCard((int) ($arguments['card'] ?? 0))->delete();
+                $this->refreshCollection();
+            });
     }
 
     public function listForSaleAction(): Action

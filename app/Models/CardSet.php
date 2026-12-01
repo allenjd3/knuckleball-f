@@ -150,6 +150,22 @@ class CardSet extends Model
         };
     }
 
+    /**
+     * Matches every word against the name, manufacturer or year, so
+     * "1989 Donruss" finds a 1989 set made by Donruss.
+     */
+    public function scopeSearch(Builder $query, string $search): Builder
+    {
+        foreach (preg_split('/\s+/', trim($search), -1, PREG_SPLIT_NO_EMPTY) as $word) {
+            $query->where(fn (Builder $query) => $query
+                ->where('name', 'like', "%{$word}%")
+                ->orWhere('manufacturer', 'like', "%{$word}%")
+                ->when(preg_match('/^\d{4}$/', $word), fn (Builder $query) => $query->orWhere('year', (int) $word)));
+        }
+
+        return $query;
+    }
+
     public function path(): string
     {
         return route('sets.show', $this->slug);

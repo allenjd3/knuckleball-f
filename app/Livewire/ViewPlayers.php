@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Models\CardSet;
 use App\Models\Category;
 use App\Models\Player;
 use App\Models\Tag;
@@ -77,6 +78,23 @@ class ViewPlayers extends Component implements HasActions, HasForms, HasTable
     public function shouldShowCategoryTabs(): bool
     {
         return true;
+    }
+
+    /**
+     * Public sets matching the current search, so a set name searched from the
+     * homepage or navigation still leads somewhere.
+     *
+     * @return Collection<int, CardSet>
+     */
+    public function matchingSets(): Collection
+    {
+        $search = trim((string) $this->tableSearch);
+
+        if (strlen($search) < 2) {
+            return collect();
+        }
+
+        return CardSet::query()->public()->search($search)->orderBy('name')->limit(4)->get();
     }
 
     /**

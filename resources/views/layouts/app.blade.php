@@ -60,10 +60,31 @@
                 {{ $slot }}
             </main>
 
-            <footer class="border-t border-gray-200 bg-white">
-                <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-2 text-sm text-gray-500">
-                    <span>&copy; {{ date('Y') }} Knuckleball. All rights reserved.</span>
-                    <a href="{{ route('dmca') }}" class="hover:text-gray-700 underline">DMCA Policy</a>
+            <footer class="bg-[#111827] text-sm text-gray-300">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 flex flex-col items-center text-center">
+                    <a href="{{ route('home') }}" class="font-display text-3xl text-white">KNUCKLEBALL</a>
+                    <nav aria-label="{{ __('Footer') }}" class="mt-8">
+                        <ul class="flex flex-wrap justify-center gap-x-7 gap-y-3 font-semibold">
+                            <li><a href="{{ route('players.index') }}" class="hover:text-white">TTM Database</a></li>
+                            <li><a href="{{ route('teams.index') }}" class="hover:text-white">Teams</a></li>
+                            <li><a href="{{ route('categories.index') }}" class="hover:text-white">Categories</a></li>
+                            <li><a href="{{ route('sets.browse') }}" class="hover:text-white">Sets</a></li>
+                            <li><a href="{{ route('packs.browse') }}" class="hover:text-white">Packs</a></li>
+                            <li><a href="{{ route('events.index') }}" class="hover:text-white">Signing Events</a></li>
+                            <li><a href="{{ route('shops.index') }}" class="hover:text-white">Card Shops</a></li>
+                            <li><a href="{{ route('users.feed') }}" class="hover:text-white">Feed</a></li>
+                        </ul>
+                    </nav>
+                    <p class="mt-10 max-w-lg leading-relaxed">Are you a player or agent? Reach out to us directly for profile verification and ownership requests. We're here to help ensure accurate representation.</p>
+                    <a href="mailto:hello@knuckleball.app?subject=Player%20Verification&amp;body=Hi%20Knuckleball" class="mt-7 rounded-full border border-gray-500 px-6 py-2.5 font-semibold text-white hover:border-white transition-colors">Drop Us A Line</a>
+                    <div class="mt-8 flex gap-6 font-semibold">
+                        <a href="https://www.facebook.com/profile.php?id=61570261658450" class="hover:text-white">Facebook</a>
+                        <a href="https://www.instagram.com/knuckleballapp/" class="hover:text-white">Instagram</a>
+                    </div>
+                    <div class="mt-10 w-full border-t border-gray-700 pt-8 flex flex-wrap justify-center gap-x-8 gap-y-2">
+                        <p>Copyright &copy; {{ date('Y') }} Knuckleball | All rights reserved | Made in the USA</p>
+                        <a href="{{ route('dmca') }}" class="hover:text-white">DMCA Policy</a>
+                    </div>
                 </div>
             </footer>
         </div>

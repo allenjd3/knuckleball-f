@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Enums\CollectionItemType;
 use App\Enums\TtmStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -19,6 +20,9 @@ class UpdateUserCardRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'item_type' => ['sometimes', Rule::enum(CollectionItemType::class)],
+            'story_note' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'is_custom_private' => ['sometimes', 'boolean'],
             'player_name' => ['sometimes', 'required', 'string', 'max:255'],
             'set_name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'year' => ['sometimes', 'nullable', 'integer', 'between:1860,2100'],

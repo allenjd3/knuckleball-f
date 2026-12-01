@@ -12,6 +12,11 @@ class UserCardPolicy
         return $user->id === $card->user_id || $user->isSuperAdmin();
     }
 
+    public function create(User $user): bool
+    {
+        return $user->isPublished();
+    }
+
     public function update(User $user, UserCard $card): bool
     {
         return $user->id === $card->user_id;

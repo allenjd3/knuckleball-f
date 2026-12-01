@@ -2,15 +2,15 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\AddUserCard;
+use App\Enums\CollectionItemType;
 use App\Enums\SetGoalType;
 use App\Enums\TtmStatus;
-use App\Enums\UserCardSource;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreUserCardRequest;
 use App\Http\Requests\Api\V1\UpdateUserCardRequest;
 use App\Http\Resources\V1\UserCardResource;
 use App\Models\CardSet;
-use App\Models\Player;
 use App\Models\User;
 use App\Models\UserCard;
 use App\Models\UserTrackedSet;
@@ -34,6 +34,7 @@ class CollectionController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $filters = $request->validate([
+            'item_type' => ['nullable', Rule::enum(CollectionItemType::class)],
             'ttm_status' => ['nullable', Rule::enum(TtmStatus::class)],
             'card_set_id' => ['nullable', 'integer'],
             'player_id' => ['nullable', 'integer'],
@@ -46,6 +47,7 @@ class CollectionController extends Controller
 
         $cards = $request->user()->userCards()
             ->with(['player.media', 'cardSet'])
+            ->when($filters['item_type'] ?? null, fn ($query, $type) => $query->where('item_type', $type))
             ->when($filters['ttm_status'] ?? null, fn ($query, $status) => $query->where('ttm_status', $status))
             ->when($filters['card_set_id'] ?? null, fn ($query, $setId) => $query->where('card_set_id', $setId))
             ->when($filters['player_id'] ?? null, fn ($query, $playerId) => $query->where('player_id', $playerId))
@@ -69,7 +71,7 @@ class CollectionController extends Controller
         ]);
     }
 
-    public function store(StoreUserCardRequest $request, CardCatalogMatcher $matcher): UserCardResource
+    public function store(StoreUserCardRequest $request, AddUserCard $addUserCard): UserCardResource
     {
         $user = $request->user();
         $data = $request->validated();
@@ -78,56 +80,12 @@ class CollectionController extends Controller
             Gate::authorize('view', CardSet::findOrFail($data['card_set_id']));
         }
 
-        $card = DB::transaction(function () use ($user, $data, $request, $matcher) {
-            $player = isset($data['player_id']) ? Player::find($data['player_id']) : $matcher->matchPlayer($data['player_name'] ?? null);
-            $parallel = $data['parallel'] ?? 'Base';
-
-            $set = isset($data['card_set_id'])
-                ? CardSet::find($data['card_set_id'])
-                : $matcher->resolveSet(new RecognizedCard(
-                    playerName: $data['player_name'] ?? $player?->name,
-                    year: $data['year'] ?? null,
-                    brand: $data['brand'] ?? null,
-                    setName: $data['set_name'] ?? null,
-                    cardNumber: $data['card_number'] ?? null,
-                    parallel: $parallel,
-                    provider: 'manual',
-                ), $user);
-
-            if ($set && $request->boolean('auto_add_to_set', true)) {
-                if (! empty($data['card_number']) && $user->can('contribute', $set)) {
-                    $matcher->ensureChecklistSlot($set, $data['card_number'], $parallel, $player, $data['player_name'] ?? null, $user);
-                }
-
-                UserTrackedSet::firstOrCreate(
-                    ['user_id' => $user->id, 'card_set_id' => $set->id],
-                    ['goal_type' => SetGoalType::SignedTtm],
-                );
-            }
-
-            $status = TtmStatus::tryFrom($data['ttm_status'] ?? '') ?? TtmStatus::Unsigned;
-
-            return $user->userCards()->create([
-                'player_id' => $player?->id,
-                'player_name_raw' => $data['player_name'] ?? $player?->name,
-                'card_set_id' => $set?->id,
-                'card_number' => $data['card_number'] ?? null,
-                'parallel' => $parallel,
-                'rarity_label' => $data['rarity_label'] ?? null,
-                'source' => UserCardSource::Manual,
-                'ttm_status' => $status,
-                'storage_location' => $data['storage_location'] ?? null,
-                'is_featured' => $request->boolean('is_featured'),
-                'is_for_sale_or_trade' => $request->boolean('is_for_sale_or_trade'),
-                'trade_sale_note' => $data['trade_sale_note'] ?? null,
-                'asking_price' => $data['asking_price'] ?? null,
-                'estimated_raw_value' => $data['estimated_raw_value'] ?? null,
-                'front_image_path' => $this->storeImage($request->file('front_image'), $user->id),
-                'back_image_path' => $this->storeImage($request->file('back_image'), $user->id),
-                'sent_at' => $status === TtmStatus::Sent ? now() : null,
-                'returned_at' => in_array($status, [TtmStatus::Signed, TtmStatus::Rts], true) ? now() : null,
-            ]);
-        });
+        $card = $addUserCard->execute($user, [
+            ...$data,
+            'auto_add_to_set' => $request->boolean('auto_add_to_set', true),
+            'front_image_path' => $this->storeImage($request->file('front_image'), $user->id),
+            'back_image_path' => $this->storeImage($request->file('back_image'), $user->id),
+        ]);
 
         return UserCardResource::make($card->load(['player.media', 'cardSet']));
     }

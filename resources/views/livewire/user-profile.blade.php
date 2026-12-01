@@ -304,17 +304,32 @@
                     </button>
                 </div>
                 @if ($this->isOwner)
-                    <a href="{{ route('collection.export') }}"
-                       class="inline-flex items-center gap-1.5 text-sm font-medium border border-gray-300 rounded-lg px-3 py-1.5 hover:bg-gray-50">
-                        <x-heroicon-o-arrow-down-tray class="size-4" /> Export CSV
-                    </a>
+                    <div class="flex items-center gap-2">
+                        <a href="{{ route('collection.export') }}"
+                           class="inline-flex items-center gap-1.5 text-sm font-medium border border-gray-300 rounded-lg px-3 py-1.5 hover:bg-gray-50">
+                            <x-heroicon-o-arrow-down-tray class="size-4" /> Export CSV
+                        </a>
+                        <button type="button" @click="$dispatch('open-add-item')"
+                                class="inline-flex items-center gap-1 text-sm font-semibold text-white bg-[#D93C3F] rounded-lg px-3 py-1.5 hover:bg-[#bf3033]">
+                            <x-heroicon-o-plus class="size-4" /> Add Item
+                        </button>
+                    </div>
                 @endif
             </div>
 
             @if ($collectionView === 'cards')
                 {{-- Filters --}}
+                <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Item type">
+                    @foreach (\App\Enums\CollectionItemType::filters() as $type => $option)
+                        <button type="button" wire:key="item-filter-{{ $type }}" wire:click="setItemFilter('{{ $type }}')"
+                                aria-pressed="{{ $itemFilter === $type ? 'true' : 'false' }}"
+                                class="px-3 py-1.5 text-sm rounded-full border transition-colors {{ $itemFilter === $type ? 'bg-[#D93C3F] text-white border-[#D93C3F]' : 'border-gray-300 text-gray-700 hover:bg-gray-50' }}">
+                            {{ $option['label'] }}
+                        </button>
+                    @endforeach
+                </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    @foreach (['all' => 'All', 'unsigned' => 'Unsigned', 'sent' => 'In the Mail', 'signed' => 'Autographed', 'for_sale' => 'For Sale/Trade'] as $filter => $label)
+                    @foreach (['all' => 'Any status', 'unsigned' => 'Unsigned', 'sent' => 'In the Mail', 'signed' => 'Autographed', 'for_sale' => 'For Sale/Trade'] as $filter => $label)
                         <button type="button" wire:key="card-filter-{{ $filter }}" wire:click="$set('cardFilter', '{{ $filter }}')"
                                 class="px-3 py-1 text-xs rounded-full border transition-colors {{ $cardFilter === $filter ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-300 text-gray-600 hover:bg-gray-50' }}">
                             {{ $label }}
@@ -334,7 +349,7 @@
                 @if ($this->collectionCards->isEmpty())
                     <div class="text-center py-12">
                         <x-heroicon-o-rectangle-stack class="size-10 mx-auto mb-3 text-gray-300" />
-                        <p class="text-gray-500 text-sm">{{ $this->isOwner ? 'No cards here yet. Scan cards with the Knuckleball app to fill your collection.' : 'No cards to show.' }}</p>
+                        <p class="text-gray-500 text-sm">{{ $this->isOwner ? 'Nothing here yet. Scan cards with the Knuckleball app, or add an item above.' : 'No cards to show.' }}</p>
                     </div>
                 @else
                     <div class="bg-white border border-gray-200 rounded-lg overflow-hidden divide-y divide-gray-100">
@@ -356,10 +371,14 @@
                                         @endif
                                     </p>
                                     <p class="text-xs text-gray-500 truncate">
-                                        {{ $card->setLabel() ?? 'No set' }}@if ($card->card_number) #{{ $card->card_number }}@endif
+                                        {{ $card->isTradingCard() ? ($card->setLabel() ?? 'No set') : $card->item_type->label() }}@if ($card->card_number) #{{ $card->card_number }}@endif
                                         @if ($card->parallel !== 'Base') · {{ $card->parallel }} @endif
                                         @if ($this->isOwner && $card->storage_location) · <x-heroicon-o-archive-box class="size-3 inline -mt-0.5" /> {{ $card->storage_location }} @endif
+                                        @if ($card->is_custom_private) · Only you @endif
                                     </p>
+                                    @if ($card->story_note)
+                                        <p class="text-xs italic text-gray-600 mt-0.5 line-clamp-2">"{{ $card->story_note }}"</p>
+                                    @endif
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0">
                                     @if ($card->is_for_sale_or_trade)
@@ -373,11 +392,21 @@
                                                 class="text-[10px] font-medium rounded-full px-2 py-0.5 {{ $card->ttm_status->badgeClasses() }}">
                                             {{ $card->ttm_status->label() }}
                                         </button>
+                                        <button type="button" wire:click="mountAction('editStory', { card: {{ $card->id }} })" title="Edit story"
+                                                aria-label="Edit story for {{ $card->displayName() }}" class="text-gray-400 hover:text-gray-600">
+                                            <x-heroicon-o-pencil-square class="size-4" />
+                                        </button>
+                                        <button type="button" wire:click="mountAction('deleteItem', { card: {{ $card->id }} })" title="Remove"
+                                                aria-label="Remove {{ $card->displayName() }}" class="text-gray-400 hover:text-red-500">
+                                            <x-heroicon-o-trash class="size-4" />
+                                        </button>
+                                        @unless ($card->is_custom_private)
                                         <button type="button" wire:click="mountAction('listForSale', { card: {{ $card->id }} })"
                                                 title="{{ $card->is_for_sale_or_trade ? 'Edit sale/trade listing' : 'List for sale/trade' }}"
                                                 class="{{ $card->is_for_sale_or_trade ? 'text-[#D93C3F]' : 'text-gray-400 hover:text-gray-600' }}">
                                             <x-heroicon-o-currency-dollar class="size-4" />
                                         </button>
+                                        @endunless
                                     @else
                                         <span class="text-[10px] font-medium rounded-full px-2 py-0.5 {{ $card->ttm_status->badgeClasses() }}">{{ $card->ttm_status->label() }}</span>
                                     @endif

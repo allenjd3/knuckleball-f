@@ -110,6 +110,13 @@
             </div>
         </div>
 
+        @if ($mail->story_note)
+            <div class="bg-white rounded-2xl border border-gray-100 p-6 mb-6">
+                <p class="text-sm font-bold uppercase tracking-widest text-gray-400 mb-3">Story in the Ink</p>
+                <p class="text-gray-700 italic">"{{ $mail->story_note }}"</p>
+            </div>
+        @endif
+
         {{-- Share section --}}
         <div class="bg-white rounded-2xl border border-gray-100 p-6 mb-6">
             <p class="text-sm font-bold uppercase tracking-widest text-gray-400 mb-4">Share This Return</p>
