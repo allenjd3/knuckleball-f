@@ -3,18 +3,23 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { Platform } from 'react-native';
 
 import { api } from '@/lib/api';
-import { setAuthToken, setUnauthorizedHandler } from '@/lib/api/client';
+import { ApiError, setAuthToken, setUnauthorizedHandler } from '@/lib/api/client';
 import type { UserProfile } from '@/lib/api/types';
 import { registerForPushNotifications } from '@/lib/push';
 import { identifyPurchaser } from '@/lib/purchases';
 
 const TOKEN_KEY = 'knuckleball.token';
 
+/** How long startup waits on the server before offering a retry. */
+const SESSION_CHECK_TIMEOUT_MS = 8000;
+
 interface AuthState {
-  status: 'loading' | 'signedOut' | 'signedIn';
+  /** `offline`: a saved session that couldn't be checked with the server. */
+  status: 'loading' | 'signedOut' | 'signedIn' | 'offline';
   user: UserProfile | null;
   signIn: (email: string, password: string, twoFactorCode?: string) => Promise<void>;
   signUp: (name: string, email: string, password: string, passwordConfirmation: string) => Promise<void>;
+  retryConnection: () => Promise<void>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<UserProfile | null>;
 }
@@ -55,27 +60,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => undefined);
   }, []);
 
+  /** Only a rejected token ends the session; being offline keeps it. */
+  const checkSession = useCallback(async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), SESSION_CHECK_TIMEOUT_MS);
+    try {
+      await onSignedIn(await api.auth.me(controller.signal));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        await clearSession();
+      } else {
+        setStatus('offline');
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }, [clearSession, onSignedIn]);
+
   useEffect(() => {
     setUnauthorizedHandler(() => {
       clearSession();
     });
 
     (async () => {
-      const token = await readToken();
+      const token = await readToken().catch(() => null);
       if (!token) {
         setStatus('signedOut');
         return;
       }
       setAuthToken(token);
-      try {
-        await onSignedIn(await api.auth.me());
-      } catch {
-        await clearSession();
-      }
+      await checkSession();
     })();
 
     return () => setUnauthorizedHandler(null);
-  }, [clearSession, onSignedIn]);
+  }, [checkSession, clearSession]);
 
   const signIn = useCallback(
     async (email: string, password: string, twoFactorCode?: string) => {
@@ -125,8 +143,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, user, signIn, signUp, signOut, refreshUser }),
-    [status, user, signIn, signUp, signOut, refreshUser],
+    () => ({ status, user, signIn, signUp, retryConnection: checkSession, signOut, refreshUser }),
+    [status, user, signIn, signUp, checkSession, signOut, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

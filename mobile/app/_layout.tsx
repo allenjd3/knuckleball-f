@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import 'react-native-reanimated';
 
 import { brandFontFiles } from '@/assets/fonts/brand';
+import { ConnectionScreen } from '@/components/ConnectionScreen';
 import { Brand } from '@/constants/Colors';
 import { Fonts } from '@/constants/Fonts';
 import { useNotificationRouting } from '@/lib/push';
@@ -62,6 +63,10 @@ function RootLayoutNav() {
 
   if (status === 'loading') {
     return null;
+  }
+
+  if (status === 'offline') {
+    return <ConnectionScreen />;
   }
 
   return (

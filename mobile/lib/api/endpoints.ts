@@ -38,7 +38,7 @@ export const auth = {
   register: (input: { name: string; email: string; password: string; password_confirmation: string; device_name: string }) =>
     request<LoginResponse>('/auth/register', { method: 'POST', body: input }),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
-  me: () => request<{ data: UserProfile }>('/me').then((response) => response.data),
+  me: (signal?: AbortSignal) => request<{ data: UserProfile }>('/me', { signal }).then((response) => response.data),
   registerPushToken: (token: string | null) =>
     request<{ registered: boolean }>('/auth/push-token', { method: 'POST', body: { expo_push_token: token } }),
 };
