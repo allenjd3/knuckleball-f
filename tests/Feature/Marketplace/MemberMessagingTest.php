@@ -4,7 +4,6 @@ use App\Livewire\MessagesInbox;
 use App\Models\Conversation;
 use App\Models\User;
 use App\Services\MarketplaceService;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 
@@ -54,9 +53,9 @@ test('members cannot message themselves or unapproved members', function () {
 
     Livewire::actingAs($user)->test(MessagesInbox::class)->call('startConversation', $user->id)->assertStatus(422);
 
-    expect(fn () => Livewire::actingAs($user)->test(MessagesInbox::class)
-        ->call('startConversation', User::factory()->create(['published_at' => null])->id))
-        ->toThrow(ModelNotFoundException::class);
+    Livewire::actingAs($user)->test(MessagesInbox::class)
+        ->call('startConversation', User::factory()->create(['published_at' => null])->id)
+        ->assertNotFound();
 
     expect(Conversation::count())->toBe(0);
 });
