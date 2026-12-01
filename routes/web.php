@@ -53,6 +53,11 @@ Route::get('categories', ViewCategories::class)->name('categories.index');
 Route::get('teams/{team}', ViewPlayersFromTeam::class)->name('teams.show');
 Route::get('feed/{user:slug}', UserProfile::class)->name('users.profile');
 Route::get('u/{user:handle}', fn (User $user) => redirect()->route('users.profile', $user))->name('users.handle');
+Route::get('collection', fn () => redirect()->route('users.profile', [
+    'user' => request()->user(),
+    'tab' => 'collection',
+    ...request()->only('view'),
+]))->middleware(['auth'])->name('collection.index');
 Route::get('collection/export.csv', fn (CollectionCsvExporter $exporter) => $exporter->download(request()->user()))
     ->middleware(['auth'])
     ->name('collection.export');

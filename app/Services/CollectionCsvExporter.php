@@ -29,6 +29,8 @@ class CollectionCsvExporter
         'Sent At',
         'Returned At',
         'Added At',
+        'Item Type',
+        'Story in the Ink',
     ];
 
     public function download(User $user): StreamedResponse
@@ -72,6 +74,8 @@ class CollectionCsvExporter
             $card->sent_at?->toDateString(),
             $card->returned_at?->toDateString(),
             $card->created_at?->toDateString(),
+            $card->item_type->label(),
+            $card->story_note,
         ]);
     }
 

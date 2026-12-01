@@ -23,7 +23,7 @@
                     x-ref="searchInput"
                     type="text"
                     wire:model.live.debounce.300ms="query"
-                    placeholder="Search players, teams..."
+                    placeholder="Search players, sets, or coaches..."
                     class="w-full pl-12 pr-12 py-4 text-base border-0 focus:outline-hidden focus:ring-0"
                 />
                 <button
@@ -40,7 +40,7 @@
                 <div class="px-4 py-10 text-center text-gray-400 text-sm">
                     Keep typing to search.
                 </div>
-            @elseif ($this->players->isEmpty() && $this->teams->isEmpty())
+            @elseif ($this->players->isEmpty() && $this->teams->isEmpty() && $this->sets->isEmpty())
                 <div class="px-4 py-10 text-center text-gray-400 text-sm">
                     No results found.
                 </div>
@@ -97,6 +97,20 @@
                            class="block text-center px-4 py-2 text-xs font-semibold text-[#D93C3F] hover:bg-gray-50 border-t border-gray-100">
                             See all teams matching "{{ $query }}"
                         </a>
+                    @endif
+
+                    @if ($this->sets->isNotEmpty())
+                        <p class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-widest text-gray-400 border-t border-gray-100">Sets</p>
+                        <div class="divide-y divide-gray-50">
+                            @foreach ($this->sets as $set)
+                                <a href="{{ $set->path() }}" @click="open = false" class="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 transition-colors">
+                                    <div class="size-8 rounded-full bg-gray-100 shrink-0 flex items-center justify-center">
+                                        <x-heroicon-o-squares-2x2 class="size-4 text-gray-300" />
+                                    </div>
+                                    <p class="text-sm font-semibold text-gray-900 truncate">{{ $set->name }} @if ($set->year)<span class="font-normal text-gray-500">{{ $set->year }}</span>@endif</p>
+                                </a>
+                            @endforeach
+                        </div>
                     @endif
                 </div>
             @endif

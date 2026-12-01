@@ -27,6 +27,15 @@
             </x-filament::tabs>
         @endif
 
+        @if ($this->shouldShowCategoryTabs() && ($matchingSets = $this->matchingSets())->isNotEmpty())
+            <div class="mb-6 flex flex-wrap items-center gap-2 text-sm">
+                <span class="text-gray-500">{{ __('Matching sets:') }}</span>
+                @foreach ($matchingSets as $matchingSet)
+                    <a href="{{ $matchingSet->path() }}" class="rounded-full border border-gray-300 px-3 py-1 hover:border-gray-500">{{ $matchingSet->name }}</a>
+                @endforeach
+            </div>
+        @endif
+
         {{ $this->table }}
 
         @can('create', \App\Models\Player::class)

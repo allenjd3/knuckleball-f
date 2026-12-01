@@ -89,6 +89,7 @@ class SetProgressService
     {
         return UserCard::query()
             ->where('user_id', $user->id)
+            ->tradingCards()
             ->where('card_set_id', $cardSetId)
             ->whereNotNull('card_number')
             ->get(['card_number', 'parallel', 'ttm_status'])

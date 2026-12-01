@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Enums\CollectionItemType;
 use App\Enums\TtmStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -19,6 +20,9 @@ class StoreUserCardRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'item_type' => ['nullable', Rule::enum(CollectionItemType::class)],
+            'story_note' => ['nullable', 'string', 'max:1000'],
+            'is_custom_private' => ['nullable', 'boolean'],
             'player_id' => ['nullable', 'integer', 'exists:players,id'],
             'player_name' => ['required_without:player_id', 'nullable', 'string', 'max:255'],
             'card_set_id' => ['nullable', 'integer', 'exists:sets,id'],

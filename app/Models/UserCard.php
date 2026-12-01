@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CollectionItemType;
 use App\Enums\TtmStatus;
 use App\Enums\UserCardSource;
 use App\Observers\UserCardObserver;
@@ -24,6 +25,11 @@ class UserCard extends Model
 
     protected $guarded = [];
 
+    protected $attributes = [
+        'item_type' => 'card',
+        'is_custom_private' => false,
+    ];
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -42,6 +48,26 @@ class UserCard extends Model
     public function scopeWithStatus(Builder $query, TtmStatus $status): Builder
     {
         return $query->where('ttm_status', $status->value);
+    }
+
+    public function scopeTradingCards(Builder $query): Builder
+    {
+        return $query->where('item_type', CollectionItemType::Card->value);
+    }
+
+    /**
+     * Private custom items are only ever shown to their owner.
+     */
+    public function scopeVisibleTo(Builder $query, ?User $viewer): Builder
+    {
+        return $query->where(fn (Builder $query) => $query
+            ->where('is_custom_private', false)
+            ->when($viewer, fn (Builder $query) => $query->orWhere('user_id', $viewer->id)));
+    }
+
+    public function isTradingCard(): bool
+    {
+        return $this->item_type === CollectionItemType::Card;
     }
 
     public function scopeForSaleOrTrade(Builder $query): Builder
@@ -121,6 +147,8 @@ class UserCard extends Model
     protected function casts(): array
     {
         return [
+            'item_type' => CollectionItemType::class,
+            'is_custom_private' => 'boolean',
             'ttm_status' => TtmStatus::class,
             'source' => UserCardSource::class,
             'is_featured' => 'boolean',

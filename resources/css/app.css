@@ -200,3 +200,14 @@
         background-position: 0% 50%;
     }
 }
+
+.landing-ticker { animation: landing-ticker 80s linear infinite; }
+.landing-ticker:hover { animation-play-state: paused; }
+
+@keyframes landing-ticker {
+    to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .landing-ticker { animation: none; }
+}

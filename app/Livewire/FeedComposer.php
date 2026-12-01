@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Actions\CreateFeedItem;
 use App\Enums\SetEntryStatus;
+use App\Forms\Schema\CollectionItemForm;
 use App\Http\Controllers\ReturnCardController;
 use App\Models\FeeMaterial;
 use App\Models\Player;
@@ -142,6 +143,7 @@ class FeedComposer extends Component implements HasActions, HasForms
                     ->placeholder('Anything worth sharing about the return…')
                     ->nullable()
                     ->maxLength(255),
+                CollectionItemForm::storyNote(),
             ])
             ->action(function (array $data) {
                 $postalMail = auth()->user()
@@ -151,6 +153,7 @@ class FeedComposer extends Component implements HasActions, HasForms
                 $postalMail->update([
                     'returned_date' => $data['returned_date'],
                     'comment' => $data['comment'] ?? $postalMail->comment,
+                    'story_note' => $data['story_note'] ?? $postalMail->story_note,
                 ]);
 
                 // PostalMail::booted() updated hook calls UpdateFeedItem and queues
