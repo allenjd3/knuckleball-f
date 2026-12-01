@@ -12,6 +12,8 @@
             </div>
         @endsession
 
+        <x-social-sign-in class="mb-5" />
+
         <form method="POST" action="{{ route('login') }}">
             @csrf
 

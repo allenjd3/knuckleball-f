@@ -161,6 +161,11 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
             || in_array($name, config('signup.reserved_names'), true);
     }
 
+    public function socialAccounts(): HasMany
+    {
+        return $this->hasMany(SocialAccount::class);
+    }
+
     public function messageStrikes(): HasMany
     {
         return $this->hasMany(MessageStrike::class);

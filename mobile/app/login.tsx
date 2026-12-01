@@ -5,6 +5,7 @@ import { Link } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 
+import { SocialButtons } from '@/components/auth/SocialButtons';
 import { Text, TextInput } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
 import { Fonts } from '@/constants/Fonts';
@@ -48,6 +49,8 @@ export default function LoginScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.container}>
         <Text style={styles.logo}>Knuckleball</Text>
         <Text style={styles.tagline}>Scan, track and mail your TTM collection.</Text>
+
+        <SocialButtons onError={setError} />
 
         <View style={styles.form}>
           <TextInput

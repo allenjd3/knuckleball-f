@@ -25,6 +25,7 @@ import type {
   ScanResult,
   SetDetail,
   SetGoalType,
+  SocialProvider,
   TrackedSet,
   CardSet,
   UserCard,
@@ -41,6 +42,11 @@ export const auth = {
   register: (input: { name: string; email: string; password: string; password_confirmation: string; device_name: string }) =>
     request<LoginResponse>('/auth/register', { method: 'POST', body: input }),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
+  providers: () => request<{ data: SocialProvider[] }>('/auth/providers').then((response) => response.data),
+  startSocial: (provider: SocialProvider['value']) =>
+    request<{ data: { request_id: string; secret: string; url: string } }>(`/auth/social/${provider}/start`, { method: 'POST' }).then((response) => response.data),
+  exchangeSocial: (input: { request_id: string; secret: string; code: string; device_name: string }) =>
+    request<LoginResponse>('/auth/social-exchange', { method: 'POST', body: input }),
   resendVerification: () => request<void>('/email/verification-notification', { method: 'POST' }),
   me: (signal?: AbortSignal) => request<{ data: UserProfile }>('/me', { signal }).then((response) => response.data),
   registerPushToken: (token: string | null) =>

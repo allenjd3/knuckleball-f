@@ -5,6 +5,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PrintMailController;
 use App\Http\Controllers\ReturnCardController;
 use App\Http\Controllers\SnapshotCardController;
+use App\Http\Controllers\SocialSignInController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Middleware\StoreIntendedUrl;
 use App\Livewire\BillingSettings;
@@ -40,10 +41,22 @@ use App\Livewire\ViewWantLists;
 use App\Livewire\WatchlistManager;
 use App\Models\User;
 use App\Services\CollectionCsvExporter;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 Route::get('/', HomeController::class)->name('home');
 Route::get('confirm-email/{user}/{hash}', ConfirmEmailController::class)->middleware(['signed', 'throttle:12,1'])->name('email.confirm');
+Route::get('auth/{provider}/redirect', [SocialSignInController::class, 'redirect'])->middleware('throttle:20,1')->name('social.redirect');
+Route::get('auth/{provider}/callback', [SocialSignInController::class, 'callback'])->middleware('throttle:20,1')->name('social.callback');
+Route::post('auth/apple/callback', [SocialSignInController::class, 'relay'])
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class, SubstituteBindings::class])
+    ->middleware('throttle:20,1')
+    ->name('social.relay');
+Route::get('auth/{provider}/connect', [SocialSignInController::class, 'connect'])->middleware(['auth', 'throttle:20,1'])->name('social.connect');
+Route::delete('auth/{provider}', [SocialSignInController::class, 'disconnect'])->middleware('auth')->name('social.disconnect');
 Route::view('dmca', 'dmca')->name('dmca');
 Route::get('feed', UserFeed::class)->name('users.feed');
 Route::get('trending', TrendingFeed::class)->name('users.trending');
