@@ -1,10 +1,11 @@
 import * as SecureStore from 'expo-secure-store';
+import * as WebBrowser from 'expo-web-browser';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { api } from '@/lib/api';
 import { ApiError, setAuthToken, setUnauthorizedHandler } from '@/lib/api/client';
-import type { UserProfile } from '@/lib/api/types';
+import type { SocialProvider, UserProfile } from '@/lib/api/types';
 import { registerForPushNotifications } from '@/lib/push';
 import { identifyPurchaser } from '@/lib/purchases';
 
@@ -19,6 +20,8 @@ interface AuthState {
   user: UserProfile | null;
   signIn: (email: string, password: string, twoFactorCode?: string) => Promise<void>;
   signUp: (name: string, email: string, password: string, passwordConfirmation: string) => Promise<void>;
+  /** Resolves to false when the member closes the browser without signing in. */
+  signInWith: (provider: SocialProvider['value']) => Promise<boolean>;
   retryConnection: () => Promise<void>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<UserProfile | null>;
@@ -122,6 +125,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [onSignedIn],
   );
 
+  const signInWith = useCallback(
+    async (provider: SocialProvider['value']) => {
+      const attempt = await api.auth.startSocial(provider);
+      const result = await WebBrowser.openAuthSessionAsync(attempt.url, 'knuckleball://auth');
+      if (result.type !== 'success') return false;
+
+      const query = result.url.split('?')[1]?.split('#')[0] ?? '';
+      const params = Object.fromEntries(query.split('&').map((pair: string) => pair.split('=').map((part) => decodeURIComponent(part))));
+      if (!params.code) throw new Error(params.error ?? 'Sign-in did not finish. Please try again.');
+
+      const { token, user: profile } = await api.auth.exchangeSocial({
+        request_id: attempt.request_id,
+        secret: attempt.secret,
+        code: params.code,
+        device_name: `${Platform.OS} · Knuckleball app`,
+      });
+      setAuthToken(token);
+      await writeToken(token);
+      await onSignedIn(profile);
+      return true;
+    },
+    [onSignedIn],
+  );
+
   const signOut = useCallback(async () => {
     try {
       await api.auth.registerPushToken(null);
@@ -143,7 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, user, signIn, signUp, retryConnection: checkSession, signOut, refreshUser }),
+    () => ({ status, user, signIn, signUp, signInWith, retryConnection: checkSession, signOut, refreshUser }),
     [status, user, signIn, signUp, checkSession, signOut, refreshUser],
   );
 

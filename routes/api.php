@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\MessageSafetyController;
 use App\Http\Controllers\Api\V1\PackController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\SetController;
+use App\Http\Controllers\Api\V1\SocialSignInController;
 use App\Http\Controllers\Api\V1\TrendsController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -22,6 +23,9 @@ Route::get('user', function (Request $request) {
 Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:6,1')->name('auth.login');
     Route::post('auth/register', [AuthController::class, 'register'])->middleware(['throttle:5,60', 'throttle:signup-day'])->name('auth.register');
+    Route::get('auth/providers', [SocialSignInController::class, 'index'])->name('auth.providers');
+    Route::post('auth/social/{provider}/start', [SocialSignInController::class, 'start'])->middleware('throttle:20,1')->name('auth.social.start');
+    Route::post('auth/social-exchange', [SocialSignInController::class, 'exchange'])->middleware('throttle:20,1')->name('auth.social.exchange');
     Route::post('webhooks/entitlements', EntitlementWebhookController::class)->name('webhooks.entitlements');
     Route::get('trends/recent-returns', [TrendsController::class, 'recentReturns'])->name('trends.recent-returns');
 

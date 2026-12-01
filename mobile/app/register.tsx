@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SocialButtons } from '@/components/auth/SocialButtons';
 import { Text, TextInput } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
 import { Fonts } from '@/constants/Fonts';
@@ -54,6 +55,8 @@ export default function RegisterScreen() {
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <Text style={styles.logo}>Knuckleball</Text>
           <Text style={styles.tagline}>Create your free account. Your login works on knuckleball.app too.</Text>
+
+          <SocialButtons onError={setError} />
 
           <View style={styles.form}>
             <Field label="Name" error={errors.name}>

@@ -21,11 +21,13 @@
         "laravel/framework": "^13.0",
         "laravel/jetstream": "^5.2",
         "laravel/sanctum": "^4.0",
+        "laravel/socialite": "^5.33",
         "laravel/tinker": "^3.0",
         "league/flysystem-aws-s3-v3": "^3.0",
         "livewire/livewire": "^4.0",
         "predis/predis": "^2.3",
         "ryangjchandler/laravel-cloudflare-turnstile": "^3.0",
+        "socialiteproviders/apple": "^6.1",
         "spatie/image": "^3.8",
         "spatie/laravel-sluggable": "^3.7",
         "symfony/dom-crawler": "^7.3"

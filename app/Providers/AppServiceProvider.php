@@ -15,7 +15,10 @@ use Filament\Support\Facades\FilamentColor;
 use Filament\Tables\Columns\ImageColumn;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use SocialiteProviders\Apple\Provider as AppleProvider;
+use SocialiteProviders\Manager\SocialiteWasCalled;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -50,6 +53,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(SocialiteWasCalled::class, fn (SocialiteWasCalled $event) => $event->extendSocialite('apple', AppleProvider::class));
+
         Paginator::defaultSimpleView('vendor.pagination.simple-tailwind');
         Relation::morphMap([
             'player' => 'App\Models\Player',

@@ -10,6 +10,8 @@
 
         <x-validation-errors class="mb-4" />
 
+        <x-social-sign-in class="mb-5" />
+
         <form
             method="POST"
             action="{{ route('register') }}"

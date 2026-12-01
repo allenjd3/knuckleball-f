@@ -14,6 +14,7 @@ class DeleteUser implements DeletesUsers
     {
         $user->deleteProfilePhoto();
         $user->tokens()->delete();
+        $user->socialAccounts()->get()->each->delete();
         $user->delete();
     }
 }

@@ -293,6 +293,11 @@ export interface Reputation {
   label: string;
 }
 
+export interface SocialProvider {
+  value: 'google' | 'apple';
+  label: string;
+}
+
 export type MessagePrivacy = 'everyone' | 'following' | 'no_one';
 export type MessageReportReason = 'harassment' | 'inappropriate' | 'scam' | 'spam' | 'other';
 
