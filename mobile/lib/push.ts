@@ -50,6 +50,8 @@ export function useNotificationRouting(enabled: boolean): void {
 
       if (data.type === 'marketplace' && data.conversation_id) {
         router.push({ pathname: '/messages/[id]', params: { id: String(data.conversation_id) } });
+      } else if (data.type === 'information_request') {
+        router.push('/requests');
       } else if (data.type === 'listing_match' || data.type === 'ttm_return') {
         router.push('/trends');
       }

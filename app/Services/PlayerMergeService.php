@@ -6,6 +6,7 @@ use App\Models\Address;
 use App\Models\Card;
 use App\Models\Event;
 use App\Models\Fee;
+use App\Models\InformationRequest;
 use App\Models\InPersonAutograph;
 use App\Models\Player;
 use App\Models\PlayerTag;
@@ -57,6 +58,8 @@ class PlayerMergeService
                 $this->reassignPivot($table, $otherKey, $survivor->id, $duplicate->id);
             }
 
+            $this->mergeInformationRequests($survivor, $duplicate);
+
             SetEntry::where('player_id', $duplicate->id)->update(['player_id' => $survivor->id]);
             Event::where('player_id', $duplicate->id)->update(['player_id' => $survivor->id]);
 
@@ -105,6 +108,21 @@ class PlayerMergeService
         SignerTag::where('signer_id', $duplicateSigner->id)->delete();
 
         $duplicateSigner->delete();
+    }
+
+    private function mergeInformationRequests(Player $survivor, Player $duplicate): void
+    {
+        $open = InformationRequest::firstWhere('open_key', InformationRequest::addressKey($duplicate->id));
+        $survivorOpen = InformationRequest::firstWhere('open_key', InformationRequest::addressKey($survivor->id));
+
+        if ($open && $survivorOpen) {
+            $survivorOpen->supporters()->syncWithoutDetaching($open->supporters()->pluck('users.id')->all());
+            $open->delete();
+        } elseif ($open) {
+            $open->update(['open_key' => InformationRequest::addressKey($survivor->id)]);
+        }
+
+        InformationRequest::where('player_id', $duplicate->id)->update(['player_id' => $survivor->id]);
     }
 
     private function mergeMedia(Player $survivor, Player $duplicate): void

@@ -6,10 +6,12 @@ use App\Forms\Schema\FeeForm;
 use App\Forms\Schema\PostalMailForm;
 use App\Models\Address;
 use App\Models\Fee;
+use App\Models\InformationRequest;
 use App\Models\Pack;
 use App\Models\Player;
 use App\Models\Tag;
 use App\Models\UserCard;
+use App\Services\InformationRequestService;
 use App\Services\MarketplaceService;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
@@ -26,12 +28,14 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -100,6 +104,35 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
             ->notRejected()
             ->whereIn('signer_id', $this->player->signer()->select('id'))
             ->exists();
+    }
+
+    #[Computed]
+    public function addressRequest(): ?InformationRequest
+    {
+        return app(InformationRequestService::class)->openAddressRequest($this->player)?->loadCount('supporters');
+    }
+
+    #[Computed]
+    public function hasRequestedAddress(): bool
+    {
+        return (bool) $this->addressRequest?->supporters()->whereKey(auth()->id())->exists();
+    }
+
+    public function toggleAddressRequest(InformationRequestService $service): void
+    {
+        abort_unless((bool) auth()->user()?->can('create', InformationRequest::class), 403);
+
+        if ($this->hasRequestedAddress) {
+            $service->withdraw(auth()->user(), $this->addressRequest);
+        } else {
+            try {
+                $service->requestAddress(auth()->user(), $this->player);
+            } catch (ValidationException $exception) {
+                Notification::make()->title($exception->getMessage())->warning()->send();
+            }
+        }
+
+        unset($this->addressRequest, $this->hasRequestedAddress);
     }
 
     public function createAddressAction(): Action

@@ -70,6 +70,7 @@ export default function MoreScreen() {
       items: [
         { label: 'Trends & Hot Signers', icon: { ios: 'flame', android: 'local_fire_department', web: 'local_fire_department' }, onPress: go('/trends') },
         { label: 'Players', icon: { ios: 'person.2', android: 'group', web: 'group' }, onPress: openWeb('/players') },
+        { label: 'My Requests', icon: { ios: 'hand.raised', android: 'back_hand', web: 'back_hand' }, onPress: go('/requests') },
         { label: 'Browse Packs', icon: { ios: 'rectangle.stack', android: 'view_carousel', web: 'view_carousel' }, onPress: openWeb('/packs/browse') },
         { label: 'Events & Signings', icon: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }, onPress: openWeb('/events') },
         { label: 'Card Shops', icon: { ios: 'storefront', android: 'storefront', web: 'storefront' }, onPress: openWeb('/shops') },

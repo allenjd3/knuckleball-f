@@ -118,6 +118,10 @@
                                     <span class="font-semibold">{{ data_get($data, 'headline') }}</span> · {{ data_get($data, 'summary') }}
                                 </a>
                             </p>
+                        @elseif (data_get($data, 'type') === 'information_request')
+                            <p class="text-sm text-gray-800 leading-snug">
+                                <a href="{{ data_get($data, 'path', '#') }}" class="hover:underline">{{ data_get($data, 'message') }}</a>
+                            </p>
                         @elseif (data_get($data, 'type') === 'listing_match')
                             <p class="text-sm text-gray-800 leading-snug">
                                 <a href="{{ data_get($data, 'player_path', '#') }}" class="hover:underline">

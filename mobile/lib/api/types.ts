@@ -333,3 +333,30 @@ export interface DuplicateGroup {
   keep: UserCard;
   spares: UserCard[];
 }
+
+export interface InformationRequest {
+  id: number;
+  type: 'address' | 'player';
+  type_label: string;
+  status: 'open' | 'fulfilled' | 'declined';
+  status_label: string;
+  name: string;
+  category: string | null;
+  player_url: string | null;
+  supporters_count: number;
+  decline_reason: string | null;
+  created_at: string | null;
+}
+
+export interface Category {
+  id: number;
+  name: string;
+}
+
+export interface AddressRequestState {
+  has_address: boolean;
+  can_request: boolean;
+  request_id: number | null;
+  supporters_count: number;
+  requested_by_me: boolean;
+}

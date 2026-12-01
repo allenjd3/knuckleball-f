@@ -14,6 +14,7 @@ use App\Livewire\CardShopsLanding;
 use App\Livewire\EventsLanding;
 use App\Livewire\Leaderboard;
 use App\Livewire\MessagesInbox;
+use App\Livewire\MyRequests;
 use App\Livewire\PrintMail;
 use App\Livewire\ShowCardShop;
 use App\Livewire\ShowConversation;
@@ -78,6 +79,7 @@ Route::get('events/{event}', ShowEvent::class)->name('events.show');
 Route::get('shops', CardShopsLanding::class)->name('shops.index');
 Route::get('shops/submit', SubmitCardShop::class)->middleware(['auth'])->name('shops.submit');
 Route::get('shops/{shop:slug}', ShowCardShop::class)->name('shops.show');
+Route::get('requests', MyRequests::class)->middleware(['auth'])->name('requests.index');
 Route::get('watchlist', WatchlistManager::class)->middleware(['auth'])->name('watchlist.index');
 Route::get('billing', BillingSettings::class)->middleware(['auth'])->name('billing.index');
 Route::middleware(['auth', 'pro'])->group(function () {
