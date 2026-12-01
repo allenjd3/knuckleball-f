@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Actions\UpdateFeedItem;
 use App\Events\PostalMailDeleted;
 use App\Jobs\GenerateReturnCard;
+use App\Observers\PostalMailObserver;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,9 +15,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
+#[ObservedBy([PostalMailObserver::class])]
 class PostalMail extends Model
 {
     use HasFactory;
+
+    public const int MAX_PINNED = 6;
 
     protected $guarded = [];
 
@@ -52,6 +57,45 @@ class PostalMail extends Model
     public function player(): BelongsTo
     {
         return $this->signer->signable();
+    }
+
+    public function isSuccessfulReturn(): bool
+    {
+        return $this->returned_date !== null && ! $this->is_failed;
+    }
+
+    /**
+     * Pin or unpin this return on the owner's profile showcase. Writes the
+     * column directly so feed and return-card hooks don't fire.
+     */
+    public function setPinned(bool $pinned): void
+    {
+        $this->pinned_at = $pinned ? now() : null;
+        static::query()->whereKey($this->id)->update(['pinned_at' => $this->pinned_at]);
+    }
+
+    /**
+     * The best photo for showing off this return: a photo of a returned
+     * card if the member added one, otherwise the player's photo.
+     */
+    public function showcasePhotoPath(): ?string
+    {
+        $cardPhoto = $this->cards->flatMap(fn (Card $card) => $card->media)->first()?->url;
+
+        if ($cardPhoto) {
+            return $cardPhoto;
+        }
+
+        $player = $this->signer?->signable;
+
+        return $player instanceof Player ? $player->media?->url : null;
+    }
+
+    public function playerId(): ?int
+    {
+        $signer = $this->signer;
+
+        return $signer && $signer->signable_type === 'player' ? (int) $signer->signable_id : null;
     }
 
     public function card(): HasOne
@@ -127,6 +171,7 @@ class PostalMail extends Model
             'date_sent' => 'datetime',
             'returned_date' => 'datetime',
             'is_failed' => 'boolean',
+            'pinned_at' => 'datetime',
         ];
     }
 }

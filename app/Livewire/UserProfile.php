@@ -2,13 +2,22 @@
 
 namespace App\Livewire;
 
+use App\Enums\TtmStatus;
 use App\Filament\Imports\PostalMailImporter;
 use App\Models\CardSet;
 use App\Models\Feed;
 use App\Models\Pack;
+use App\Models\Player;
+use App\Models\PostalMail;
 use App\Models\User;
+use App\Models\UserCard;
 use App\Models\UserSnapshot;
+use App\Models\UserTrackedSet;
 use App\Notifications\NewFollower;
+use App\Services\CardIntelligence\Data\SetProgress;
+use App\Services\DuplicateCardService;
+use App\Services\MarketplaceService;
+use App\Services\SetProgressService;
 use App\Services\UserStatsService;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
@@ -23,7 +32,10 @@ use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -33,11 +45,285 @@ class UserProfile extends Component implements HasActions, HasForms
     use InteractsWithForms;
     use WithPagination;
 
+    public const array TABS = ['activity', 'sent', 'returns', 'stats', 'collection', 'packs'];
+
+    public const array CARD_FILTERS = ['all', 'unsigned', 'sent', 'signed', 'for_sale'];
+
     public string $userSlug;
+
+    #[Url]
+    public string $tab = 'activity';
+
+    #[Url(as: 'view')]
+    public string $collectionView = 'cards';
+
+    #[Url(as: 'cards')]
+    public string $cardFilter = 'all';
+
+    #[Url(as: 'location')]
+    public string $storageFilter = '';
+
+    #[Url(as: 'q')]
+    public string $returnsSearch = '';
+
+    public ?int $openSetId = null;
 
     public function mount(string $user): void
     {
         $this->userSlug = $user;
+
+        if (! in_array($this->tab, self::TABS, true)) {
+            $this->tab = 'activity';
+        }
+    }
+
+    public function updatedCardFilter(): void
+    {
+        if (! in_array($this->cardFilter, self::CARD_FILTERS, true)) {
+            $this->cardFilter = 'all';
+        }
+
+        $this->resetPage('cardsPage');
+    }
+
+    public function updatedStorageFilter(): void
+    {
+        $this->resetPage('cardsPage');
+    }
+
+    #[Computed]
+    public function sentMail()
+    {
+        return $this->user->postalMails()
+            ->with('signer.signable.media')
+            ->whereNull('returned_date')
+            ->where('is_failed', false)
+            ->orderByDesc('date_sent')
+            ->simplePaginate(20, pageName: 'sentPage');
+    }
+
+    #[Computed]
+    public function returnedMail()
+    {
+        $search = trim($this->returnsSearch);
+
+        return $this->user->postalMails()
+            ->with('signer.signable.media')
+            ->where(fn ($query) => $query->whereNotNull('returned_date')->orWhere('is_failed', true))
+            ->when($search !== '', fn ($query) => $query->whereHas('signer', fn ($signer) => $signer
+                ->whereHasMorph('signable', [Player::class], fn ($player) => $player->where('name', 'like', "%{$search}%"))))
+            ->orderByRaw('COALESCE(returned_date, updated_at) DESC')
+            ->simplePaginate(20, pageName: 'returnsPage');
+    }
+
+    #[Computed]
+    public function collectionCards()
+    {
+        return $this->user->userCards()
+            ->with(['player', 'cardSet'])
+            ->when($this->cardFilter === 'for_sale', fn ($query) => $query->where('is_for_sale_or_trade', true))
+            ->when(
+                in_array($this->cardFilter, ['unsigned', 'sent', 'signed'], true),
+                fn ($query) => $query->where('ttm_status', $this->cardFilter)
+            )
+            ->when($this->isOwner && $this->storageFilter !== '', fn ($query) => $query->where('storage_location', $this->storageFilter))
+            ->latest('id')
+            ->simplePaginate(24, pageName: 'cardsPage');
+    }
+
+    #[Computed]
+    public function storageLocations()
+    {
+        if (! $this->isOwner) {
+            return collect();
+        }
+
+        return $this->user->userCards()
+            ->whereNotNull('storage_location')
+            ->distinct()
+            ->orderBy('storage_location')
+            ->pluck('storage_location');
+    }
+
+    /**
+     * Favorite returns the member pinned to the top of their profile.
+     */
+    #[Computed]
+    public function pinnedReturns()
+    {
+        return $this->user->postalMails()
+            ->with(['signer.signable.media', 'cards.media'])
+            ->whereNotNull('pinned_at')
+            ->orderBy('pinned_at')
+            ->limit(PostalMail::MAX_PINNED)
+            ->get();
+    }
+
+    #[Computed]
+    public function returnsCount(): int
+    {
+        return $this->user->postalMails()
+            ->where(fn ($query) => $query->whereNotNull('returned_date')->orWhere('is_failed', true))
+            ->count();
+    }
+
+    public function togglePin(int $mailId): void
+    {
+        abort_unless($this->isOwner, 403);
+
+        $mail = $this->user->postalMails()->findOrFail($mailId);
+
+        if ($mail->pinned_at) {
+            $mail->setPinned(false);
+        } elseif (! $mail->isSuccessfulReturn()) {
+            $this->dispatch('notify', message: 'Only successful returns can be pinned.');
+
+            return;
+        } elseif ($this->user->postalMails()->whereNotNull('pinned_at')->count() >= PostalMail::MAX_PINNED) {
+            $this->dispatch('notify', message: 'You can pin up to ' . PostalMail::MAX_PINNED . ' returns. Unpin one first.');
+
+            return;
+        } else {
+            $mail->setPinned(true);
+        }
+
+        unset($this->pinnedReturns, $this->returnedMail);
+    }
+
+    public function updatedReturnsSearch(): void
+    {
+        $this->resetPage('returnsPage');
+    }
+
+    /**
+     * @return Collection<int, array{set: CardSet, tracked: UserTrackedSet, progress: SetProgress}>
+     */
+    #[Computed]
+    public function trackedSets()
+    {
+        return app(SetProgressService::class)->trackedSetsFor($this->user, publicOnly: ! $this->isOwner);
+    }
+
+    /**
+     * @return array{signed: int, sets_in_progress: int, ready_to_mail: int, completion: int}
+     */
+    #[Computed]
+    public function collectionSummary(): array
+    {
+        $counts = $this->user->userCards()
+            ->selectRaw('ttm_status, count(*) as aggregate')
+            ->groupBy('ttm_status')
+            ->pluck('aggregate', 'ttm_status');
+
+        $sets = $this->trackedSets;
+
+        return [
+            'signed' => (int) ($counts[TtmStatus::Signed->value] ?? 0),
+            'sets_in_progress' => $sets->filter(fn ($row) => $row['progress']->completionPercentage() < 100)->count(),
+            'ready_to_mail' => (int) ($counts[TtmStatus::Unsigned->value] ?? 0),
+            'completion' => $sets->isEmpty() ? 0 : (int) round($sets->avg(fn ($row) => $row['progress']->completionPercentage())),
+        ];
+    }
+
+    /**
+     * Spare copies of cards the owner has more than once, not yet listed.
+     */
+    #[Computed]
+    public function unlistedDuplicates()
+    {
+        return $this->isOwner ? app(DuplicateCardService::class)->unlistedSpares($this->user) : collect();
+    }
+
+    public function listDuplicatesForTrade(DuplicateCardService $duplicates): void
+    {
+        abort_unless($this->isOwner, 403);
+
+        $listed = $duplicates->listSparesForTrade($this->user);
+        unset($this->unlistedDuplicates);
+        $this->refreshCollection();
+
+        $this->dispatch('notify', message: "Listed {$listed} duplicate " . str('card')->plural($listed) . ' for trade.');
+    }
+
+    public function copyPack(int $packId): void
+    {
+        abort_unless(auth()->check(), 403);
+
+        $pack = Pack::with(['players', 'items'])->findOrFail($packId);
+        abort_unless(auth()->user()->can('copy', $pack), 403);
+
+        $copy = $pack->copyFor(auth()->user());
+
+        $this->redirect($copy->path());
+    }
+
+    public function toggleSet(int $setId): void
+    {
+        $this->openSetId = $this->openSetId === $setId ? null : $setId;
+    }
+
+    public function advanceCardStatus(int $cardId): void
+    {
+        $card = $this->ownedCard($cardId);
+
+        $card->transitionTo(match ($card->ttm_status) {
+            TtmStatus::Unsigned, TtmStatus::Rts => TtmStatus::Sent,
+            TtmStatus::Sent => TtmStatus::Signed,
+            TtmStatus::Signed => TtmStatus::Signed,
+        });
+
+        $this->refreshCollection();
+    }
+
+    public function listForSaleAction(): Action
+    {
+        return Action::make('listForSale')
+            ->modalHeading(fn (array $arguments) => $this->user->userCards()->find($arguments['card'] ?? null)?->is_for_sale_or_trade
+                ? 'Edit listing'
+                : 'List for sale or trade')
+            ->modalDescription('Pro members\' listings appear on the player\'s page under "Available from Members".')
+            ->modalWidth('md')
+            ->modalSubmitActionLabel('Save listing')
+            ->fillForm(function (array $arguments) {
+                $card = $this->user->userCards()->find($arguments['card'] ?? null);
+
+                return [
+                    'is_for_sale_or_trade' => true,
+                    'asking_price' => $card?->asking_price,
+                    'trade_sale_note' => $card?->trade_sale_note,
+                ];
+            })
+            ->schema([
+                Toggle::make('is_for_sale_or_trade')
+                    ->label('Listed for sale or trade')
+                    ->live(),
+                TextInput::make('asking_price')
+                    ->label('Asking price')
+                    ->prefix('$')
+                    ->numeric()
+                    ->minValue(0)
+                    ->maxValue(999999.99)
+                    ->step(0.01)
+                    ->helperText('Leave blank for trade only.')
+                    ->visible(fn (Get $get) => (bool) $get('is_for_sale_or_trade')),
+                TextInput::make('trade_sale_note')
+                    ->label('Note')
+                    ->placeholder('e.g. Open to Orioles trades')
+                    ->maxLength(255)
+                    ->visible(fn (Get $get) => (bool) $get('is_for_sale_or_trade')),
+            ])
+            ->action(function (array $data, array $arguments) {
+                $card = $this->ownedCard((int) ($arguments['card'] ?? 0));
+                $listed = (bool) ($data['is_for_sale_or_trade'] ?? false);
+
+                $card->update([
+                    'is_for_sale_or_trade' => $listed,
+                    'asking_price' => $listed && filled($data['asking_price'] ?? null) ? $data['asking_price'] : null,
+                    'trade_sale_note' => $listed ? ($data['trade_sale_note'] ?? null) : null,
+                ]);
+
+                $this->refreshCollection();
+            });
     }
 
     public function render()
@@ -73,7 +359,7 @@ class UserProfile extends Component implements HasActions, HasForms
 
         return Pack::where('user_id', $this->user->id)
             ->when(! $ownProfile && ! $isAdmin, fn ($q) => $q->where('is_public', true))
-            ->withCount('players')
+            ->withCount(['players', 'items'])
             ->latest()
             ->get();
     }
@@ -84,7 +370,8 @@ class UserProfile extends Component implements HasActions, HasForms
         $ownProfile = auth()->id() === $this->user->id;
         $isAdmin = auth()->user()?->isSuperAdmin();
 
-        return CardSet::where('user_id', $this->user->id)
+        return CardSet::personal()
+            ->where('user_id', $this->user->id)
             ->when(! $ownProfile && ! $isAdmin, fn ($q) => $q->where('is_public', true))
             ->withCount('entries')
             ->latest()
@@ -124,6 +411,13 @@ class UserProfile extends Component implements HasActions, HasForms
         auth()->user()->follow($this->user);
         $this->user->notify(new NewFollower(auth()->user()));
         unset($this->user, $this->isFollowing);
+    }
+
+    public function messageMember(MarketplaceService $marketplace): void
+    {
+        abort_unless(auth()->check() && ! $this->isOwner, 403);
+
+        $this->redirect($marketplace->conversationWith(auth()->user(), $this->user)->path());
     }
 
     public function unfollow(): void
@@ -306,5 +600,17 @@ class UserProfile extends Component implements HasActions, HasForms
                 ]);
                 unset($this->user);
             });
+    }
+
+    private function ownedCard(int $cardId): UserCard
+    {
+        abort_unless($this->isOwner, 403);
+
+        return $this->user->userCards()->findOrFail($cardId);
+    }
+
+    private function refreshCollection(): void
+    {
+        unset($this->collectionCards, $this->collectionSummary, $this->trackedSets);
     }
 }

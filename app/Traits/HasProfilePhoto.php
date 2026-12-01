@@ -14,6 +14,6 @@ trait HasProfilePhoto
             return mb_substr($segment, 0, 1);
         })->join(' '));
 
-        return 'https://ui-avatars.com/api/?name=' . urlencode($name) . '&color=822326&background=F5CECF';
+        return 'https://ui-avatars.com/api/?name=' . urlencode($name) . '&color=822326&background=F5CECF&format=png&size=256';
     }
 }

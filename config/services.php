@@ -51,4 +51,35 @@ return [
         'key' => env('TURNSTILE_SITE_KEY'),
         'secret' => env('TURNSTILE_SECRET_KEY'),
     ],
+
+    'cardsight' => [
+        'key' => env('CARDSIGHT_API_KEY'),
+        'base_url' => env('CARDSIGHT_BASE_URL', 'https://api.cardsight.ai/v1'),
+        'timeout' => (int) env('CARDSIGHT_TIMEOUT', 20),
+    ],
+
+    'ximilar' => [
+        'token' => env('XIMILAR_API_TOKEN'),
+        'base_url' => env('XIMILAR_BASE_URL', 'https://api.ximilar.com/collectibles/v2'),
+        'timeout' => (int) env('XIMILAR_TIMEOUT', 20),
+    ],
+
+    'sportscardspro' => [
+        'token' => env('SPORTSCARDSPRO_API_TOKEN'),
+        'base_url' => env('SPORTSCARDSPRO_BASE_URL', 'https://www.sportscardspro.com/api'),
+        'timeout' => (int) env('SPORTSCARDSPRO_TIMEOUT', 10),
+    ],
+
+    'revenuecat' => [
+        'webhook_secret' => env('REVENUECAT_WEBHOOK_SECRET'),
+    ],
+
+    'stripe_pro' => [
+        'webhook_secret' => env('STRIPE_PRO_WEBHOOK_SECRET', env('STRIPE_WEBHOOK_SECRET')),
+    ],
+
+    'expo' => [
+        'push_url' => env('EXPO_PUSH_URL', 'https://exp.host/--/api/v2/push/send'),
+        'access_token' => env('EXPO_ACCESS_TOKEN'),
+    ],
 ];

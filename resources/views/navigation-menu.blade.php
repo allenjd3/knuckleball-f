@@ -140,8 +140,26 @@
                                     {{ __('Profile') }}
                                 </x-dropdown-link>
 
+                                <x-dropdown-link href="{{ route('users.profile', ['user' => Auth::user(), 'tab' => 'returns']) }}">
+                                    {{ __('My Returns') }}
+                                </x-dropdown-link>
+
                                 <x-dropdown-link href="{{ route('profile.show') }}">
                                     {{ __('Settings') }}
+                                </x-dropdown-link>
+
+                                <x-dropdown-link href="{{ route('messages.index') }}">
+                                    {{ __('Messages') }}
+                                    @if ($unreadMessages = Auth::user()->unreadConversationsCount())
+                                        <span class="ml-1 inline-flex min-w-5 h-5 px-1.5 rounded-full bg-[#D93C3F] text-white text-xs font-bold items-center justify-center">{{ $unreadMessages }}</span>
+                                    @endif
+                                </x-dropdown-link>
+
+                                <x-dropdown-link href="{{ route('print.index') }}">
+                                    {{ __('Print Envelopes') }}
+                                    @unless (Auth::user()->isPro())
+                                        <span class="ml-1 text-[10px] font-black uppercase tracking-widest text-white bg-[#D93C3F] rounded-full px-1.5 py-0.5">Pro</span>
+                                    @endunless
                                 </x-dropdown-link>
 
                                 <x-dropdown-link href="{{ route('billing.index') }}">
@@ -252,6 +270,14 @@
 
                     <x-responsive-nav-link href="{{ route('profile.show') }}" :active="request()->routeIs('profile.show')">
                         {{ __('Settings') }}
+                    </x-responsive-nav-link>
+
+                    <x-responsive-nav-link href="{{ route('users.profile', ['user' => Auth::user(), 'tab' => 'returns']) }}">
+                        {{ __('My Returns') }}
+                    </x-responsive-nav-link>
+
+                    <x-responsive-nav-link href="{{ route('messages.index') }}" :active="request()->routeIs('messages.*')">
+                        {{ __('Messages') }}
                     </x-responsive-nav-link>
 
                     <x-responsive-nav-link href="{{ route('billing.index') }}" :active="request()->routeIs('billing.index')">

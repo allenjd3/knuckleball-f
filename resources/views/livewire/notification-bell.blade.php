@@ -106,6 +106,24 @@
                                 — {{ data_get($data, 'event_name') }}
                                 @if (data_get($data, 'city')) · {{ data_get($data, 'city') }}@if (data_get($data, 'state')), {{ data_get($data, 'state') }}@endif @endif
                             </p>
+                        @elseif (data_get($data, 'type') === 'marketplace_message')
+                            <p class="text-sm text-gray-800 leading-snug">
+                                <a href="{{ data_get($data, 'conversation_path', '#') }}" class="hover:underline">
+                                    <span class="font-semibold">{{ data_get($data, 'sender_name') }}</span> sent you a message: {{ data_get($data, 'excerpt') }}
+                                </a>
+                            </p>
+                        @elseif (data_get($data, 'type') === 'marketplace_offer')
+                            <p class="text-sm text-gray-800 leading-snug">
+                                <a href="{{ data_get($data, 'conversation_path', '#') }}" class="hover:underline">
+                                    <span class="font-semibold">{{ data_get($data, 'headline') }}</span> · {{ data_get($data, 'summary') }}
+                                </a>
+                            </p>
+                        @elseif (data_get($data, 'type') === 'listing_match')
+                            <p class="text-sm text-gray-800 leading-snug">
+                                <a href="{{ data_get($data, 'player_path', '#') }}" class="hover:underline">
+                                    <span class="font-semibold">{{ data_get($data, 'player_name') }}</span> was just listed for {{ data_get($data, 'price_label') }} by {{ '@' . data_get($data, 'seller_handle') }}
+                                </a>
+                            </p>
                         @elseif (isset($data['event_id']))
                             <p class="text-sm text-gray-800 leading-snug">
                                 <span class="font-semibold">Card show near you:</span>

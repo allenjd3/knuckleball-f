@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\PrintMailController;
 use App\Http\Controllers\ReturnCardController;
 use App\Http\Controllers\SnapshotCardController;
 use App\Http\Controllers\StripeWebhookController;
@@ -12,7 +13,10 @@ use App\Livewire\BrowseWantLists;
 use App\Livewire\CardShopsLanding;
 use App\Livewire\EventsLanding;
 use App\Livewire\Leaderboard;
+use App\Livewire\MessagesInbox;
+use App\Livewire\PrintMail;
 use App\Livewire\ShowCardShop;
+use App\Livewire\ShowConversation;
 use App\Livewire\ShowEvent;
 use App\Livewire\ShowPack;
 use App\Livewire\ShowPlayer;
@@ -33,6 +37,8 @@ use App\Livewire\ViewSets;
 use App\Livewire\ViewTeams;
 use App\Livewire\ViewWantLists;
 use App\Livewire\WatchlistManager;
+use App\Models\User;
+use App\Services\CollectionCsvExporter;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -46,6 +52,10 @@ Route::get('categories/{category}/players', ViewPlayersFromCategory::class)->nam
 Route::get('categories', ViewCategories::class)->name('categories.index');
 Route::get('teams/{team}', ViewPlayersFromTeam::class)->name('teams.show');
 Route::get('feed/{user:slug}', UserProfile::class)->name('users.profile');
+Route::get('u/{user:handle}', fn (User $user) => redirect()->route('users.profile', $user))->name('users.handle');
+Route::get('collection/export.csv', fn (CollectionCsvExporter $exporter) => $exporter->download(request()->user()))
+    ->middleware(['auth'])
+    ->name('collection.export');
 Route::get('feed/{user:slug}/snapshot/{year}', [SnapshotCardController::class, 'show'])->name('users.snapshot');
 Route::get('players', ViewPlayers::class)->name('players.index');
 Route::get('players/{player:slug}', ShowPlayer::class)->middleware([StoreIntendedUrl::class])->name('players.show');
@@ -70,6 +80,14 @@ Route::get('shops/submit', SubmitCardShop::class)->middleware(['auth'])->name('s
 Route::get('shops/{shop:slug}', ShowCardShop::class)->name('shops.show');
 Route::get('watchlist', WatchlistManager::class)->middleware(['auth'])->name('watchlist.index');
 Route::get('billing', BillingSettings::class)->middleware(['auth'])->name('billing.index');
+Route::middleware(['auth', 'pro'])->group(function () {
+    Route::get('print', PrintMail::class)->name('print.index');
+    Route::get('print/{format}', PrintMailController::class)
+        ->whereIn('format', PrintMailController::FORMATS)
+        ->name('print.mail');
+});
+Route::get('messages', MessagesInbox::class)->middleware(['auth'])->name('messages.index');
+Route::get('messages/{conversation}', ShowConversation::class)->middleware(['auth'])->name('messages.show');
 
 // Public return detail + share card download (no auth required)
 Route::get('returns/{mail}', ShowReturn::class)->name('returns.show');

@@ -9,6 +9,8 @@ use App\Models\Fee;
 use App\Models\Pack;
 use App\Models\Player;
 use App\Models\Tag;
+use App\Models\UserCard;
+use App\Services\MarketplaceService;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
@@ -213,6 +215,52 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
                 $pack = Pack::findOrFail($data['pack_id']);
                 $pack->addPlayer($this->player, $data['note'] ?? null);
             });
+    }
+
+    public function messageSeller(int $cardId, MarketplaceService $marketplace): void
+    {
+        abort_unless(auth()->check(), 403);
+
+        $card = $this->cardsAvailableFromMembers->firstWhere('id', $cardId);
+        abort_unless($card, 404);
+
+        $this->redirect($marketplace->conversationAbout(auth()->user(), $card)->path());
+    }
+
+    /**
+     * The signed-in member's own cards of this player.
+     */
+    #[Computed]
+    public function myCards()
+    {
+        if (! auth()->check()) {
+            return collect();
+        }
+
+        return UserCard::query()
+            ->where('user_id', auth()->id())
+            ->where('player_id', $this->player->id)
+            ->with('cardSet')
+            ->orderByRaw("CASE ttm_status WHEN 'signed' THEN 0 WHEN 'sent' THEN 1 WHEN 'unsigned' THEN 2 ELSE 3 END")
+            ->latest('id')
+            ->get();
+    }
+
+    /**
+     * Cards of this player that Pro members have flagged for sale or trade.
+     */
+    #[Computed]
+    public function cardsAvailableFromMembers()
+    {
+        return UserCard::query()
+            ->forSaleOrTrade()
+            ->where('player_id', $this->player->id)
+            ->when(auth()->id(), fn ($query, $userId) => $query->where('user_id', '!=', $userId))
+            ->whereHas('user', fn ($query) => $query->pro())
+            ->with(['user', 'cardSet'])
+            ->latest('updated_at')
+            ->limit(12)
+            ->get();
     }
 
     #[Computed]

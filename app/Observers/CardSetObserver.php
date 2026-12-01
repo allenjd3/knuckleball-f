@@ -9,7 +9,7 @@ class CardSetObserver
 {
     public function created(CardSet $set): void
     {
-        if (! $set->is_public) {
+        if (! $set->is_public || $set->isCatalogSet()) {
             return;
         }
         $this->pushToFeed($set);
@@ -17,7 +17,7 @@ class CardSetObserver
 
     public function updated(CardSet $set): void
     {
-        if ($set->wasChanged('is_public') && $set->is_public) {
+        if ($set->wasChanged('is_public') && $set->is_public && ! $set->isCatalogSet()) {
             $this->pushToFeed($set);
         }
     }
