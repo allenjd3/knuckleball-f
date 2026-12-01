@@ -32,6 +32,7 @@
         @can('create', \App\Models\Player::class)
             <div class="flex my-4 gap-4">
                 {{ $this->createAction }}
+                {{ $this->requestPlayerAction }}
                 @if (Route::is('teams.show'))
                     <x-filament::button
                         outlined

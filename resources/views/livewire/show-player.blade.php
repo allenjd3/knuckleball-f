@@ -125,6 +125,32 @@
                     </div>
                 @endif
 
+                @if ($this->player->is_not_deceased && $this->player->published_at?->isPast())
+                    <div class="mt-3 flex flex-wrap items-center gap-3">
+                        @can('create', App\Models\InformationRequest::class)
+                            <x-filament::button
+                                size="sm"
+                                :color="$this->hasRequestedAddress ? 'gray' : 'primary'"
+                                outlined
+                                wire:click="toggleAddressRequest"
+                            >
+                                @if ($this->hasRequestedAddress)
+                                    Requested · Withdraw
+                                @elseif ($this->addressRequest)
+                                    I want this too
+                                @else
+                                    {{ $this->address?->exists ? 'Request an updated address' : 'Request this address' }}
+                                @endif
+                            </x-filament::button>
+                        @endcan
+                        @if ($this->addressRequest)
+                            <span class="text-sm text-gray-500">
+                                {{ $this->addressRequest->supporters_count }} {{ Str::plural('member', $this->addressRequest->supporters_count) }} {{ $this->addressRequest->supporters_count === 1 ? 'wants' : 'want' }} {{ $this->address?->exists ? 'an updated address' : 'this address' }}
+                            </span>
+                        @endif
+                    </div>
+                @endif
+
                 @if (isset($unpublishedAddress))
                     <p class="font-bold text-green-500">There is an unpublished address for your review. <a href="{{ route('filament.cp.resources.addresses.edit', ['record' => data_get($unpublishedAddress, 'id')]) }}" class="text-black hover:underline">Review It</a></p>
                 @endif

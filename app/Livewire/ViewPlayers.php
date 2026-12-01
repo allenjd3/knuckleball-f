@@ -2,7 +2,9 @@
 
 namespace App\Livewire;
 
+use App\Forms\Schema\PlayerRequestForm;
 use App\Models\Category;
+use App\Models\InformationRequest;
 use App\Models\Player;
 use App\Models\Tag;
 use App\Models\Team;
@@ -19,6 +21,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
@@ -33,6 +36,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 class ViewPlayers extends Component implements HasActions, HasForms, HasTable
@@ -192,6 +196,27 @@ class ViewPlayers extends Component implements HasActions, HasForms, HasTable
                     }),
             ])
             ->defaultSort('last_name');
+    }
+
+    public function requestPlayerAction(): Action
+    {
+        return Action::make('requestPlayer')
+            ->label(__('Request a player'))
+            ->outlined()
+            ->authorize(fn () => auth()->user()?->can('create', InformationRequest::class))
+            ->fillForm(fn () => ['player_name' => $this->getTableSearch()])
+            ->schema(PlayerRequestForm::schema())
+            ->action(function (array $data) {
+                try {
+                    PlayerRequestForm::submit(auth()->user(), $data);
+                } catch (ValidationException $exception) {
+                    Notification::make()->title($exception->getMessage())->warning()->send();
+
+                    return;
+                }
+
+                Notification::make()->title('Request sent. We\'ll let you know.')->success()->send();
+            });
     }
 
     public function createAction(): Action

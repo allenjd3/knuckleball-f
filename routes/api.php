@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\CardScanController;
 use App\Http\Controllers\Api\V1\CollectionController;
 use App\Http\Controllers\Api\V1\ConversationController;
 use App\Http\Controllers\Api\V1\EntitlementWebhookController;
+use App\Http\Controllers\Api\V1\InformationRequestController;
 use App\Http\Controllers\Api\V1\PackController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\SetController;
@@ -40,6 +41,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('collection/{card}', [CollectionController::class, 'show'])->name('collection.show');
         Route::patch('collection/{card}', [CollectionController::class, 'update'])->name('collection.update');
         Route::delete('collection/{card}', [CollectionController::class, 'destroy'])->name('collection.destroy');
+
+        Route::get('requests', [InformationRequestController::class, 'index'])->name('requests.index');
+        Route::post('requests/players', [InformationRequestController::class, 'storePlayer'])->middleware('throttle:20,1')->name('requests.players.store');
+        Route::delete('requests/{informationRequest}', [InformationRequestController::class, 'destroy'])->whereNumber('informationRequest')->name('requests.destroy');
+        Route::get('players/{player}/address-request', [InformationRequestController::class, 'showAddress'])->name('players.address-request.show');
+        Route::post('players/{player}/address-request', [InformationRequestController::class, 'storeAddress'])->middleware('throttle:20,1')->name('players.address-request.store');
 
         Route::get('sets', [SetController::class, 'index'])->name('sets.index');
         Route::get('sets/{set}', [SetController::class, 'show'])->name('sets.show');

@@ -3,6 +3,9 @@ import { Platform } from 'react-native';
 
 import { buildUrl, request } from './client';
 import type {
+  AddressRequestState,
+  Category,
+  InformationRequest,
   ChatMessage,
   CollectionFilters,
   ConversationDetail,
@@ -73,6 +76,17 @@ export const collection = {
   exportUrl: () => buildUrl('/collection/export.csv'),
   duplicates: () => request<{ data: DuplicateGroup[] }>('/collection/duplicates').then((response) => response.data),
   listDuplicates: () => request<{ listed: number }>('/collection/duplicates/list', { method: 'POST' }).then((response) => response.listed),
+};
+
+export const requests = {
+  list: () => request<{ data: InformationRequest[]; meta: { categories: Category[] } }>('/requests'),
+  player: (input: { player_name: string; category_id: number; team_name: string | null; note: string | null }) =>
+    request<{ data: InformationRequest }>('/requests/players', { method: 'POST', body: input }).then((response) => response.data),
+  addressState: (playerId: number) =>
+    request<{ data: AddressRequestState }>(`/players/${playerId}/address-request`).then((response) => response.data),
+  address: (playerId: number) =>
+    request<{ data: AddressRequestState }>(`/players/${playerId}/address-request`, { method: 'POST' }).then((response) => response.data),
+  withdraw: (id: number) => request<void>(`/requests/${id}`, { method: 'DELETE' }),
 };
 
 export const conversations = {

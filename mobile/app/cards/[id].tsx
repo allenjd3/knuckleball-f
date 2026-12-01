@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Vie
 import { CardEditSheet } from '@/components/collection/CardEditSheet';
 import { ListingSheet, type ListingInput } from '@/components/collection/ListingSheet';
 import { StatusPicker } from '@/components/collection/StatusPicker';
+import { AddressRequest } from '@/components/requests/AddressRequest';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Text } from '@/components/ui/Text';
 import { Brand } from '@/constants/Colors';
@@ -106,6 +107,18 @@ export default function CardDetailScreen() {
           ))}
       </View>
 
+      {player ? (
+        <AddressRequest key={player.id} playerId={player.id} />
+      ) : (
+        <View style={[styles.panel, styles.missing]}>
+          <Text style={styles.detailLabel}>{card.player_name} isn&apos;t on Knuckleball yet.</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/requests/new', params: { name: card.player_name, sport: card.card_set?.sport ?? '' } })}>
+            <Text style={styles.linkText}>Request this player</Text>
+          </Pressable>
+        </View>
+      )}
       <Pressable accessibilityRole="button" style={[styles.button, styles.buttonOutline]} onPress={() => setEditing(true)}>
         <Text style={styles.linkText}>Edit card details</Text>
       </Pressable>
@@ -136,6 +149,7 @@ const styles = StyleSheet.create({
   valueLabel: { fontSize: 12, color: Brand.muted },
   valueAmount: { fontSize: 22, fontWeight: '700', color: Brand.ink, marginTop: 2 },
   panel: { marginTop: 12, backgroundColor: Brand.surface, borderRadius: 12, borderWidth: 1, borderColor: Brand.border, paddingHorizontal: 14, paddingVertical: 4 },
+  missing: { paddingVertical: 14, gap: 8 },
   detail: { flexDirection: 'row', justifyContent: 'space-between', gap: 16, paddingVertical: 10 },
   detailLabel: { fontSize: 13, color: Brand.muted },
   detailValue: { flexShrink: 1, fontSize: 13, fontWeight: '600', color: Brand.ink, textAlign: 'right' },

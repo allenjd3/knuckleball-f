@@ -144,6 +144,10 @@
                                     {{ __('My Returns') }}
                                 </x-dropdown-link>
 
+                                <x-dropdown-link href="{{ route('requests.index') }}">
+                                    {{ __('My Requests') }}
+                                </x-dropdown-link>
+
                                 <x-dropdown-link href="{{ route('profile.show') }}">
                                     {{ __('Settings') }}
                                 </x-dropdown-link>
@@ -274,6 +278,10 @@
 
                     <x-responsive-nav-link href="{{ route('users.profile', ['user' => Auth::user(), 'tab' => 'returns']) }}">
                         {{ __('My Returns') }}
+                    </x-responsive-nav-link>
+
+                    <x-responsive-nav-link href="{{ route('requests.index') }}" :active="request()->routeIs('requests.*')">
+                        {{ __('My Requests') }}
                     </x-responsive-nav-link>
 
                     <x-responsive-nav-link href="{{ route('messages.index') }}" :active="request()->routeIs('messages.*')">

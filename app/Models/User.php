@@ -347,6 +347,11 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(FeaturedListing::class);
     }
 
+    public function informationRequests(): BelongsToMany
+    {
+        return $this->belongsToMany(InformationRequest::class)->withPivot('note')->withTimestamps();
+    }
+
     public function watchlist(): BelongsToMany
     {
         return $this->belongsToMany(Player::class, 'watchlist_players')->withTimestamps();
