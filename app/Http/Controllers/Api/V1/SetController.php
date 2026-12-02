@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\DuplicateCardSet;
 use App\Enums\SetGoalType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreChecklistItemRequest;
@@ -10,14 +11,12 @@ use App\Http\Resources\V1\CardSetResource;
 use App\Http\Resources\V1\SetChecklistItemResource;
 use App\Models\CardSet;
 use App\Models\Player;
-use App\Models\SetChecklistItem;
 use App\Models\UserTrackedSet;
 use App\Services\SetProgressService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class SetController extends Controller
@@ -104,42 +103,11 @@ class SetController extends Controller
     /**
      * Clone a set template (and its checklist) into a set the member owns.
      */
-    public function duplicate(Request $request, CardSet $set): JsonResponse
+    public function duplicate(Request $request, CardSet $set, DuplicateCardSet $duplicateCardSet): JsonResponse
     {
         Gate::authorize('duplicate', $set);
 
-        $user = $request->user();
-
-        $copy = DB::transaction(function () use ($set, $user) {
-            $copy = CardSet::create([
-                'user_id' => $user->id,
-                'name' => $set->name . ' (Copy)',
-                'year' => $set->year,
-                'manufacturer' => $set->manufacturer,
-                'total_card_count' => $set->total_card_count,
-                'description' => $set->description,
-                'sport' => $set->sport,
-                'is_public' => false,
-            ]);
-
-            $now = now();
-            $set->checklistItems()->orderBy('id')->chunk(500, fn ($items) => SetChecklistItem::insert(
-                $items->map(fn (SetChecklistItem $item) => [
-                    'card_set_id' => $copy->id,
-                    'card_number' => $item->card_number,
-                    'player_id' => $item->player_id,
-                    'player_name_raw' => $item->player_name_raw,
-                    'parallel' => $item->parallel,
-                    'contributed_by_user_id' => $user->id,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ])->all()
-            ));
-
-            UserTrackedSet::create(['user_id' => $user->id, 'card_set_id' => $copy->id, 'goal_type' => SetGoalType::SignedTtm]);
-
-            return $copy;
-        });
+        $copy = $duplicateCardSet->execute($set, $request->user(), $request->boolean('keep_progress'));
 
         return CardSetResource::make($copy->loadCount('checklistItems'))->response()->setStatusCode(201);
     }

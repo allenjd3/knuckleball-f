@@ -23,7 +23,7 @@ class CardCatalogMatcher
         }
 
         return Player::query()
-            ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+            ->whereRaw("REPLACE(LOWER(TRIM(name)), '.', '') = ?", [str_replace('.', '', mb_strtolower(preg_replace('/\s+/u', ' ', $name) ?? $name))])
             ->orderByRaw('published_at IS NULL')
             ->orderBy('id')
             ->first();
@@ -108,7 +108,7 @@ class CardCatalogMatcher
 
     private function playerSport(?Player $player): ?string
     {
-        $category = mb_strtolower((string) $player?->team?->category?->name);
+        $category = mb_strtolower((string) ($player?->team?->category ?? $player?->category)?->name);
 
         return in_array($category, CardSet::SPORTS, true) ? $category : null;
     }

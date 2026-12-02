@@ -47,6 +47,11 @@ export function ScanFeedRow({
               Raw {money(card.estimated_raw_value)} · Graded {money(card.last_sold_graded_value)}
               {result.set_progress ? ` · Set ${result.set_progress.completion_percentage}%` : ''}
             </Text>
+            {card.player?.pending_review && (
+              <Text numberOfLines={1} style={styles.meta}>
+                New to Knuckleball · added for review
+              </Text>
+            )}
           </>
         ) : item.status === 'error' ? (
           <>

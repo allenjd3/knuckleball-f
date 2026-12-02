@@ -41,6 +41,8 @@ export interface LoginResponse {
 export interface PlayerSummary {
   id: number;
   name: string;
+  /** Added from a scan and waiting for an admin to publish. */
+  pending_review?: boolean;
   slug: string;
   url: string;
   photo_url: string | null;

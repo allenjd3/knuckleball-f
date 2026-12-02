@@ -29,6 +29,7 @@ class CardScanService
         private CardRecognitionService $recognition,
         private CardMarketPricingService $pricing,
         private CardCatalogMatcher $matcher,
+        private ScannedPlayerDraft $drafts,
     ) {}
 
     /**
@@ -55,7 +56,7 @@ class CardScanService
             ->putFile(config('knuckleball.card_images.directory') . '/' . $user->id, $image);
 
         $card = DB::transaction(function () use ($user, $recognized, $price, $imagePath, $storageLocation, $autoAddToSet, $isSigned) {
-            $player = $this->matcher->matchPlayer($recognized->playerName);
+            $player = $this->matcher->matchPlayer($recognized->playerName) ?? $this->drafts->create($recognized, $user);
             $set = $this->matcher->resolveSet($recognized, $user, $player);
 
             if ($set && $autoAddToSet) {

@@ -272,10 +272,7 @@ class ViewPlayers extends Component implements HasActions, HasForms, HasTable
             )
             ->when(
                 $this->categoryTab !== null,
-                fn (Builder $query) => $query->whereHas(
-                    'team',
-                    fn (Builder $q) => $q->where('category_id', $this->categoryTab)
-                )
+                fn (Builder $query) => $query->inCategory($this->categoryTab)
             );
     }
 
@@ -294,7 +291,7 @@ class ViewPlayers extends Component implements HasActions, HasForms, HasTable
             ->options(fn () => Category::pluck('name', 'id'))
             ->query(fn (Builder $query, array $data) => $query->when(
                 $data['value'] ?? null,
-                fn (Builder $query, $categoryId) => $query->whereHas('team', fn (Builder $q) => $q->where('category_id', $categoryId))
+                fn (Builder $query, $categoryId) => $query->inCategory((int) $categoryId)
             ));
     }
 

@@ -23,6 +23,7 @@ class PlayerSummaryResource extends JsonResource
             'slug' => $this->slug,
             'url' => $this->path(),
             'photo_url' => $this->relationLoaded('media') && $this->media?->url ? Storage::url($this->media->url) : null,
+            'pending_review' => $this->published_at === null,
             'team' => $this->whenLoaded('team', fn () => $this->team?->name),
         ];
     }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Resources\PlayerResource;
+use App\Models\Category;
 use App\Models\Player;
 use App\Models\Team;
 use App\Models\User;
@@ -63,7 +64,7 @@ it('validates required fields on create', function () {
             'team_id' => null,
         ])
         ->call('create')
-        ->assertHasFormErrors(['name' => 'required', 'team_id' => 'required']);
+        ->assertHasFormErrors(['name' => 'required', 'team_id' => 'required_without']);
 });
 
 it('can render the edit page', function () {
@@ -274,4 +275,34 @@ it('requires dmca certification when an image is uploaded', function () {
         ])
         ->call('create')
         ->assertHasFormErrors(['dmca_certification' => 'accepted']);
+});
+
+it('lets a player without a team keep just a category', function () {
+    $category = Category::factory()->create();
+
+    Livewire::test(PlayerResource\Pages\CreatePlayer::class)
+        ->fillForm(['name' => 'Scanned Sam', 'team_id' => null, 'category_id' => $category->id])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Player::firstWhere('name', 'Scanned Sam')->category_id)->toBe($category->id);
+});
+
+it('flags scanned players waiting for review with a badge and a filter', function () {
+    $waiting = Player::factory()->create(['published_at' => null, 'scanned_at' => now(), 'rejected' => false]);
+    Player::factory()->create(['published_at' => now(), 'scanned_at' => now()]);
+    Player::factory()->create(['published_at' => null, 'scanned_at' => now(), 'rejected' => true]);
+    $unpublished = Player::factory()->create(['published_at' => null, 'scanned_at' => null]);
+
+    expect(PlayerResource::getNavigationBadge())->toBe('1');
+
+    Livewire::test(PlayerResource\Pages\ListPlayers::class)
+        ->filterTable('from_scans')
+        ->assertCanSeeTableRecords([$waiting])
+        ->assertCountTableRecords(1)
+        ->assertCanNotSeeTableRecords([$unpublished]);
+});
+
+it('shows no badge when no scanned players are waiting', function () {
+    expect(PlayerResource::getNavigationBadge())->toBeNull();
 });
