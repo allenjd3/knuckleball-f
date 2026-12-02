@@ -17,7 +17,7 @@ class ViewPlayersFromCategory extends ViewPlayers
     public function query()
     {
         return Player::query()
-            ->whereHas('team', fn ($query) => $query->where('category_id', $this->category->id))
+            ->inCategory($this->category->id)
             ->with(['team', 'lastTeam', 'media'])
             ->where('published_at', '<', now()->endOfDay());
     }

@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Actions\DuplicateCardSet;
 use App\Enums\SetEntryStatus;
 use App\Models\CardSet;
 use App\Models\Feed;
@@ -14,6 +15,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select as FormSelect;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Livewire\Attributes\Computed;
@@ -166,6 +168,34 @@ class ShowSet extends Component implements HasActions, HasForms
                     $entry->delete();
                 }
                 unset($this->needItEntries, $this->haveItEntries, $this->completionPct);
+            });
+    }
+
+    public function duplicateSetAction(): Action
+    {
+        return Action::make('duplicateSet')
+            ->label('Duplicate')
+            ->icon('heroicon-o-document-duplicate')
+            ->outlined()
+            ->visible(fn () => (bool) auth()->user()?->can('duplicate', $this->set) && auth()->user()->can('create', CardSet::class))
+            ->modalHeading('Duplicate this set')
+            ->modalDescription(fn () => $this->set->user_id === auth()->id()
+                ? 'You get a private copy of the checklist.'
+                : 'You get a private copy of the checklist to fill in yourself. None of their cards or progress come along.')
+            ->modalSubmitActionLabel('Duplicate')
+            ->schema([
+                Toggle::make('keep_progress')
+                    ->label('Keep my progress')
+                    ->helperText('Off starts every card at Need It.')
+                    ->default(false)
+                    ->visible(fn () => $this->set->user_id === auth()->id()),
+            ])
+            ->action(function (array $data, DuplicateCardSet $duplicateCardSet) {
+                abort_unless(auth()->user()->can('duplicate', $this->set), 403);
+
+                $copy = $duplicateCardSet->execute($this->set, auth()->user(), (bool) ($data['keep_progress'] ?? false));
+
+                $this->redirect($copy->path());
             });
     }
 

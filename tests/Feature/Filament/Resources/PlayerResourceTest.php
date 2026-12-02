@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Resources\PlayerResource;
+use App\Models\Category;
 use App\Models\Player;
 use App\Models\Team;
 use App\Models\User;
@@ -63,7 +64,7 @@ it('validates required fields on create', function () {
             'team_id' => null,
         ])
         ->call('create')
-        ->assertHasFormErrors(['name' => 'required', 'team_id' => 'required']);
+        ->assertHasFormErrors(['name' => 'required', 'team_id' => 'required_without']);
 });
 
 it('can render the edit page', function () {
@@ -274,4 +275,15 @@ it('requires dmca certification when an image is uploaded', function () {
         ])
         ->call('create')
         ->assertHasFormErrors(['dmca_certification' => 'accepted']);
+});
+
+it('lets a player without a team keep just a category', function () {
+    $category = Category::factory()->create();
+
+    Livewire::test(PlayerResource\Pages\CreatePlayer::class)
+        ->fillForm(['name' => 'Scanned Sam', 'team_id' => null, 'category_id' => $category->id])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Player::firstWhere('name', 'Scanned Sam')->category_id)->toBe($category->id);
 });

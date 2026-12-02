@@ -48,7 +48,11 @@ class PlayerResource extends Resource
                 Textarea::make('note')->nullable()->maxLength(500),
                 Select::make('team_id')
                     ->relationship(name: 'team', titleAttribute: 'name')
-                    ->required(),
+                    ->requiredWithout('category_id'),
+                Select::make('category_id')
+                    ->label('Category')
+                    ->relationship(name: 'category', titleAttribute: 'name')
+                    ->helperText('For players without a team, such as ones added from a card scan.'),
                 Select::make('last_team_id')
                     ->label('Last Played For')
                     ->options(fn (?Player $record) => Team::published()

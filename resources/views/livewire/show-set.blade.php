@@ -67,6 +67,7 @@
                 </div>
 
                 <div class="flex items-center gap-2 shrink-0">
+                    {{ $this->duplicateSetAction }}
                     {{ $this->followAction }}
                     @if ($this->isOwner)
                         <a href="{{ route('sets.index') }}" class="text-sm underline text-gray-500 hover:text-gray-700">My Sets</a>

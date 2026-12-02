@@ -82,7 +82,7 @@ export default function SetDetailScreen() {
           <Text style={[styles.buttonText, set.tracking ? styles.buttonTextSecondary : null]}>{set.tracking ? 'Tracking' : 'Track Set'}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" style={[styles.button, styles.buttonSecondary]} onPress={duplicate}>
-          <Text style={[styles.buttonText, styles.buttonTextSecondary]}>Duplicate</Text>
+          <Text style={[styles.buttonText, styles.buttonTextSecondary]}>Duplicate Blank</Text>
         </Pressable>
       </View>
 

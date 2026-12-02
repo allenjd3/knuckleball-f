@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\Collections\PlayerCollection;
 use App\Traits\Signable;
 use Illuminate\Database\Eloquent\Attributes\CollectedBy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -63,6 +64,21 @@ class Player extends Model
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
+    }
+
+    /**
+     * Only used when the player has no team. A team's category wins.
+     */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    public function scopeInCategory(Builder $query, int $categoryId): Builder
+    {
+        return $query->where(fn (Builder $query) => $query
+            ->whereHas('team', fn (Builder $team) => $team->where('category_id', $categoryId))
+            ->orWhere(fn (Builder $query) => $query->whereNull('team_id')->where('category_id', $categoryId)));
     }
 
     public function lastTeam(): BelongsTo
