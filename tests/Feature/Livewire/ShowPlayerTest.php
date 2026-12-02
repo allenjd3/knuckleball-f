@@ -280,3 +280,38 @@ it('shows the failure reason in the postal mail table', function () {
     Livewire::actingAs($postalMail->user)->test(ShowPlayer::class, ['player' => $player])
         ->assertSee('Returned unsigned');
 });
+
+it('edits a send that was failed before reasons existed without asking for one', function () {
+    $player = Player::factory()->create();
+    $postalMail = PostalMail::factory()->failed()->create([
+        'signer_id' => $player->signer->id,
+        'failure_reason' => null,
+    ]);
+
+    Livewire::actingAs($postalMail->user)->test(ShowPlayer::class, ['player' => $player])
+        ->callAction(TestAction::make('edit')->table($postalMail), [
+            'comment' => 'Fixed a typo',
+        ])
+        ->assertHasNoActionErrors();
+
+    expect($postalMail->fresh())
+        ->comment->toBe('Fixed a typo')
+        ->is_failed->toBeTrue()
+        ->failure_reason->toBeNull();
+});
+
+it('clears the return date when a send is marked as never came back', function () {
+    $player = Player::factory()->create();
+    $postalMail = PostalMail::factory()->returned()->create(['signer_id' => $player->signer->id]);
+
+    Livewire::actingAs($postalMail->user)->test(ShowPlayer::class, ['player' => $player])
+        ->callAction(TestAction::make('edit')->table($postalMail), [
+            'is_failed' => true,
+            'failure_reason' => FailureReason::NeverReturned->value,
+        ])
+        ->assertHasNoActionErrors();
+
+    expect($postalMail->fresh())
+        ->failure_reason->toBe(FailureReason::NeverReturned)
+        ->returned_date->toBeNull();
+});

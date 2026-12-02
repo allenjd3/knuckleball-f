@@ -119,7 +119,7 @@ class PostalMail extends Model
     public function fail(?FailureReason $reason = null): bool
     {
         $this->is_failed = true;
-        $this->failure_reason = $reason;
+        $this->failure_reason = $reason ?? $this->failure_reason;
 
         return $this->save();
     }

@@ -84,3 +84,11 @@ it('includes the failure reason in its feed meta', function (?FailureReason $rea
     'with a reason' => FailureReason::ReturnToSender,
     'without a reason' => null,
 ]);
+
+it('keeps an existing reason when marked as failed again without one', function () {
+    $postalMail = PostalMail::factory()->failed()->create(['failure_reason' => FailureReason::Declined]);
+
+    $postalMail->fail();
+
+    expect($postalMail->fresh()->failure_reason)->toBe(FailureReason::Declined);
+});

@@ -24,6 +24,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -317,11 +318,12 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
                     ->visible(fn (Model $record) => request()->user()?->can('update', $record))
                     ->schema([
                         DatePicker::make('date_sent'),
-                        DatePicker::make('returned_date'),
+                        DatePicker::make('returned_date')
+                            ->hidden(fn (Get $get): bool => PostalMailForm::hidesReturnedDate($get)),
                         ...PostalMailForm::failureFields('Failed to return'),
                         Textarea::make('comment')->maxLength(255),
                     ])->using(function (array $data, Model $record) {
-                        $record->update(PostalMailForm::withFailureReasonCleared($data));
+                        $record->update(PostalMailForm::normalizeFailureFields($data));
 
                         return $record;
                     }),

@@ -3,7 +3,6 @@
 namespace App\Livewire;
 
 use App\Actions\CreateFeedItem;
-use App\Enums\FailureReason;
 use App\Enums\SetEntryStatus;
 use App\Forms\Schema\PostalMailForm;
 use App\Http\Controllers\ReturnCardController;
@@ -40,11 +39,6 @@ class FeedComposer extends Component implements HasActions, HasForms
     // Set connection prompt (shown after logging a return if player is in Need It sets)
     public bool $setPromptOpen = false;
     public array $setPromptEntries = [];
-
-    private static function neverReturned(FailureReason|string|null $reason): bool
-    {
-        return ($reason instanceof FailureReason ? $reason : FailureReason::tryFrom((string) $reason)) === FailureReason::NeverReturned;
-    }
 
     public function submit(): void
     {
@@ -145,7 +139,7 @@ class FeedComposer extends Component implements HasActions, HasForms
                 DatePicker::make('returned_date')
                     ->label('Date Returned')
                     ->required(fn (Get $get): bool => ! $get('is_failed'))
-                    ->hidden(fn (Get $get): bool => (bool) $get('is_failed') && self::neverReturned($get('failure_reason')))
+                    ->hidden(fn (Get $get): bool => PostalMailForm::hidesReturnedDate($get))
                     ->default(now()),
                 Textarea::make('comment')
                     ->label('Note')
@@ -162,7 +156,7 @@ class FeedComposer extends Component implements HasActions, HasForms
                     $postalMail->update([
                         'is_failed' => true,
                         'failure_reason' => $data['failure_reason'],
-                        'returned_date' => self::neverReturned($data['failure_reason']) ? null : data_get($data, 'returned_date'),
+                        'returned_date' => PostalMailForm::isNeverReturned($data['failure_reason']) ? null : data_get($data, 'returned_date'),
                         'comment' => $data['comment'] ?? $postalMail->comment,
                     ]);
 
