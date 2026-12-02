@@ -31,14 +31,28 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\CheckboxColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class PlayerResource extends Resource
 {
     protected static ?string $model = Player::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-rectangle-stack';
+
+    public static function getNavigationBadge(): ?string
+    {
+        $waiting = Player::query()->awaitingScanReview()->count();
+
+        return $waiting > 0 ? (string) $waiting : null;
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Players from card scans waiting for review';
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -132,6 +146,10 @@ class PlayerResource extends Resource
                     ->requiresConfirmation(),
             ])
             ->filters([
+                Filter::make('from_scans')
+                    ->label('From scans, waiting for review')
+                    ->toggle()
+                    ->query(fn (Builder $query) => $query->awaitingScanReview()),
                 TernaryFilter::make('rejected'),
             ])
             ->toolbarActions([

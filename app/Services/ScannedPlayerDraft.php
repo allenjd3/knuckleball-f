@@ -31,6 +31,7 @@ class ScannedPlayerDraft
             'name' => $name,
             'user_id' => $scannedBy->id,
             'published_at' => null,
+            'scanned_at' => now(),
             'category_id' => $this->categoryFor($card->sport)?->id,
             'note' => $this->note($card, $scannedBy),
         ]);
@@ -64,7 +65,7 @@ class ScannedPlayerDraft
         return Category::query()
             ->whereRaw('LOWER(name) = ?', [$sport])
             ->first()
-            ?? Category::query()->whereRaw('LOWER(name) LIKE ?', ['%' . $sport . '%'])->orderBy('id')->first();
+            ?? Category::query()->whereRaw('LOWER(name) LIKE ?', ['%'.$sport.'%'])->orderBy('id')->first();
     }
 
     private function note(RecognizedCard $card, User $scannedBy): string

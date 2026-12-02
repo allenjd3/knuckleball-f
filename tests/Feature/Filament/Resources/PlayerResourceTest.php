@@ -287,3 +287,22 @@ it('lets a player without a team keep just a category', function () {
 
     expect(Player::firstWhere('name', 'Scanned Sam')->category_id)->toBe($category->id);
 });
+
+it('flags scanned players waiting for review with a badge and a filter', function () {
+    $waiting = Player::factory()->create(['published_at' => null, 'scanned_at' => now(), 'rejected' => false]);
+    Player::factory()->create(['published_at' => now(), 'scanned_at' => now()]);
+    Player::factory()->create(['published_at' => null, 'scanned_at' => now(), 'rejected' => true]);
+    $unpublished = Player::factory()->create(['published_at' => null, 'scanned_at' => null]);
+
+    expect(PlayerResource::getNavigationBadge())->toBe('1');
+
+    Livewire::test(PlayerResource\Pages\ListPlayers::class)
+        ->filterTable('from_scans')
+        ->assertCanSeeTableRecords([$waiting])
+        ->assertCountTableRecords(1)
+        ->assertCanNotSeeTableRecords([$unpublished]);
+});
+
+it('shows no badge when no scanned players are waiting', function () {
+    expect(PlayerResource::getNavigationBadge())->toBeNull();
+});

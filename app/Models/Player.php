@@ -81,6 +81,14 @@ class Player extends Model
             ->orWhere(fn (Builder $query) => $query->whereNull('team_id')->where('category_id', $categoryId)));
     }
 
+    /**
+     * Players a card scan added that an admin hasn't published or rejected yet.
+     */
+    public function scopeAwaitingScanReview(Builder $query): Builder
+    {
+        return $query->whereNotNull('scanned_at')->whereNull('published_at')->where('rejected', false);
+    }
+
     public function lastTeam(): BelongsTo
     {
         return $this->belongsTo(Team::class, 'last_team_id');
@@ -145,6 +153,7 @@ class Player extends Model
     {
         return [
             'published_at' => 'datetime',
+            'scanned_at' => 'datetime',
             'retired_at' => 'datetime',
             'is_retired' => 'boolean',
             'deceased_at' => 'datetime',

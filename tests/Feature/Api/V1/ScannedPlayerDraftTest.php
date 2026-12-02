@@ -45,6 +45,7 @@ test('a scanned player who is not listed is added as a draft for review', functi
     expect($player->published_at)->toBeNull()
         ->and($player->category->name)->toBe('Baseball')
         ->and($player->team_id)->toBeNull()
+        ->and($player->scanned_at)->not->toBeNull()
         ->and($player->user_id)->toBe($this->user->id)
         ->and($player->note)->toContain('1985 Topps #750 (Baseball)')
         ->and($player->signer)->not->toBeNull()
