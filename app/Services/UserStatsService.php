@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Enums\FailureReason;
 use App\Models\Feed;
 use App\Models\Player;
 use App\Models\PostalMail;
 use App\Models\User;
 use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 class UserStatsService
@@ -28,7 +30,15 @@ class UserStatsService
             ->where('postal_mails.user_id', $user->id)
             ->whereNotNull('postal_mails.date_sent');
 
-        $withReturns = (clone $base)->whereNotNull('postal_mails.returned_date');
+        $withReturns = (clone $base)
+            ->whereNotNull('postal_mails.returned_date')
+            ->where('postal_mails.is_failed', false);
+
+        $failuresByReason = (clone $base)
+            ->where('postal_mails.is_failed', true)
+            ->pluck('failure_reason')
+            ->countBy(fn (?FailureReason $reason): string => $reason?->getLabel() ?? 'Unlabeled')
+            ->sortDesc();
 
         // ── headline numbers ──────────────────────────────────────────────────
         $totalSends = (clone $base)->count();
@@ -91,6 +101,7 @@ class UserStatsService
                 ->from('postal_mails')
                 ->whereColumn('postal_mails.id', 'feeds.feedable_id')
                 ->whereNotNull('postal_mails.returned_date')
+                ->where('postal_mails.is_failed', false)
             )
             ->withCount('reactions')
             ->orderByDesc('reactions_count')
@@ -104,6 +115,9 @@ class UserStatsService
             'total_sends' => $totalSends,
             'total_returns' => $totalReturns,
             'success_rate' => $successRate,
+            'total_failures' => $failuresByReason->sum(),
+            'failures_by_reason' => $failuresByReason->all(),
+            'failures_summary' => $this->failuresSummary($failuresByReason),
             'unique_players' => $uniquePlayers,
             'first_send' => $firstSend,
             'most_recent_return' => $mostRecentReturn,
@@ -124,5 +138,20 @@ class UserStatsService
                 'reaction_count' => $mostReacted->reactions_count,
             ] : null,
         ];
+    }
+
+    /**
+     * The two most common reasons, with the rest folded into "N other".
+     *
+     * @param  Collection<string, int>  $failuresByReason
+     */
+    private function failuresSummary(Collection $failuresByReason): string
+    {
+        $otherCount = $failuresByReason->skip(2)->sum();
+
+        return $failuresByReason->take(2)
+            ->map(fn (int $count, string $label): string => "{$count} {$label}")
+            ->when($otherCount > 0, fn (Collection $parts): Collection => $parts->push("{$otherCount} other"))
+            ->implode(' · ');
     }
 }
