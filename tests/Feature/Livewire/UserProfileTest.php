@@ -153,10 +153,20 @@ it('falls back to all for an unknown activity filter', function () {
     $user = User::factory()->create();
 
     $component = Livewire::withQueryParams(['activity' => 'nonsense'])
-        ->test(UserProfile::class, ['user' => $user->slug]);
+        ->test(UserProfile::class, ['user' => $user->slug])
+        ->assertSet('activityFilter', 'all');
 
     expect($component->instance()->selectedActivityFilter)->toBe(ActivityFilter::All);
     $component->assertSee('No activity yet.');
+});
+
+it('resets an unknown activity filter set after load back to all', function () {
+    $user = User::factory()->create();
+
+    Livewire::test(UserProfile::class, ['user' => $user->slug])
+        ->set('activityFilter', 'nonsense')
+        ->assertSet('activityFilter', 'all')
+        ->assertSee('No activity yet.');
 });
 
 it('shows an empty message for each filter', function (string $filter, string $message) {

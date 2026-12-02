@@ -46,6 +46,7 @@ class UserProfile extends Component implements HasActions, HasForms
     public function mount(string $user): void
     {
         $this->userSlug = $user;
+        $this->resetUnknownActivityFilter();
     }
 
     public function render(): View
@@ -57,6 +58,7 @@ class UserProfile extends Component implements HasActions, HasForms
 
     public function updatedActivityFilter(): void
     {
+        $this->resetUnknownActivityFilter();
         $this->resetPage();
     }
 
@@ -357,5 +359,12 @@ class UserProfile extends Component implements HasActions, HasForms
                 ]);
                 unset($this->user);
             });
+    }
+
+    protected function resetUnknownActivityFilter(): void
+    {
+        if (ActivityFilter::tryFrom($this->activityFilter) === null) {
+            $this->activityFilter = ActivityFilter::All->value;
+        }
     }
 }
