@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Vie
 
 import { CardEditSheet } from '@/components/collection/CardEditSheet';
 import { ListingSheet, type ListingInput } from '@/components/collection/ListingSheet';
+import { ReturnSheet } from '@/components/collection/ReturnSheet';
 import { StatusPicker } from '@/components/collection/StatusPicker';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Text } from '@/components/ui/Text';
@@ -20,6 +21,7 @@ export default function CardDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [listing, setListing] = useState(false);
   const [editing, setEditing] = useState(edit === '1');
+  const [returning, setReturning] = useState(false);
 
   useEffect(() => {
     api.collection
@@ -81,7 +83,10 @@ export default function CardDetailScreen() {
       <Text style={styles.title}>{card.player_name}</Text>
       <Text style={styles.meta}>{cardTitle(card)}</Text>
       <View style={styles.status}>
-        <StatusPicker status={card.ttm_status} onChange={(status) => update({ ttm_status: status })} />
+        <StatusPicker
+          status={card.ttm_status}
+          onChange={(status) => (status === 'signed' && card.ttm_status !== 'signed' ? setReturning(true) : update({ ttm_status: status }))}
+        />
       </View>
 
       <View style={styles.values}>
@@ -120,6 +125,7 @@ export default function CardDetailScreen() {
 
       <CardEditSheet card={card} visible={editing} onSaved={setCard} onDeleted={() => router.back()} onClose={() => setEditing(false)} />
       <ListingSheet card={listing ? card : null} onSave={saveListing} onUnlist={unlist} onClose={() => setListing(false)} />
+      <ReturnSheet card={returning ? card : null} onSaved={setCard} onClose={() => setReturning(false)} />
     </ScrollView>
   );
 }

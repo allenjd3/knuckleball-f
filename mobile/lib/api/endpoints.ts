@@ -80,6 +80,22 @@ export const collection = {
   update: (id: number, changes: UserCardUpdate) =>
     request<{ data: UserCard }>(`/collection/${id}`, { method: 'PATCH', body: changes }).then((response) => response.data),
   remove: (id: number) => request<void>(`/collection/${id}`, { method: 'DELETE' }),
+  /** Marks the card signed with an optional photo and corrected details, in one upload. */
+  logReturn: async (id: number, { photoUri, changes }: { photoUri: string | null; changes: UserCardUpdate }) => {
+    const form = new FormData();
+    // Laravel only reads uploaded files on POST, so spoof the PATCH.
+    form.append('_method', 'PATCH');
+    form.append('ttm_status', 'signed');
+    for (const [key, value] of Object.entries(changes)) {
+      form.append(key, value === null || value === undefined ? '' : String(value));
+    }
+    if (photoUri) {
+      const image = Platform.OS === 'web' ? await (await fetch(photoUri)).blob() : (new File(photoUri) as unknown as Blob);
+      form.append('front_image', image, 'signed-card.jpg');
+    }
+
+    return request<{ data: UserCard }>(`/collection/${id}`, { method: 'POST', body: form }).then((response) => response.data);
+  },
   exportUrl: () => buildUrl('/collection/export.csv'),
   duplicates: () => request<{ data: DuplicateGroup[] }>('/collection/duplicates').then((response) => response.data),
   listDuplicates: () => request<{ listed: number }>('/collection/duplicates/list', { method: 'POST' }).then((response) => response.listed),

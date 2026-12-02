@@ -11,7 +11,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "app.knuckleball.mobile",
       "infoPlist": {
-        "NSCameraUsageDescription": "Knuckleball uses the camera to identify the cards you scan into your collection."
+        "NSCameraUsageDescription": "Knuckleball uses the camera to identify the cards you scan into your collection.",
+        "NSPhotoLibraryUsageDescription": "Knuckleball opens your photo library so you can add a picture of a signed card."
       }
     },
     "android": {
@@ -48,6 +49,14 @@
         {
           "cameraPermission": "Knuckleball uses the camera to identify the cards you scan into your collection.",
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Knuckleball opens your photo library so you can add a picture of a signed card.",
+          "cameraPermission": "Knuckleball uses the camera to identify the cards you scan into your collection.",
+          "microphonePermission": false
         }
       ],
       [

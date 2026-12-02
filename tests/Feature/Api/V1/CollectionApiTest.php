@@ -6,6 +6,8 @@ use App\Models\Player;
 use App\Models\User;
 use App\Models\UserCard;
 use App\Services\CollectionCsvExporter;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
 test('members can filter their collection', function () {
@@ -234,4 +236,26 @@ test('corrections are validated', function () {
 
     $this->patchJson(route('api.v1.collection.update', $card), ['player_name' => '', 'year' => 95])
         ->assertJsonValidationErrors(['player_name', 'year']);
+});
+
+test('logging a return saves the photo, card details and signed status in one upload', function () {
+    Storage::fake(config('knuckleball.card_images.disk'));
+    $user = User::factory()->create();
+    $card = UserCard::factory()->for($user)->create(['ttm_status' => 'sent', 'sent_at' => now()->subWeeks(3), 'returned_at' => null, 'card_number' => '1']);
+    Sanctum::actingAs($user);
+
+    $this->post(route('api.v1.collection.update', $card), [
+        '_method' => 'PATCH',
+        'ttm_status' => 'signed',
+        'card_number' => '750',
+        'front_image' => UploadedFile::fake()->image('signed.jpg'),
+    ], ['Accept' => 'application/json'])
+        ->assertSuccessful()
+        ->assertJsonPath('data.ttm_status', 'signed')
+        ->assertJsonPath('data.card_number', '750');
+
+    $card->refresh();
+    expect($card->returned_at)->not->toBeNull()
+        ->and($card->front_image_path)->not->toBeNull();
+    Storage::disk(config('knuckleball.card_images.disk'))->assertExists($card->front_image_path);
 });
