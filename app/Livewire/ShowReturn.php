@@ -86,7 +86,13 @@ class ShowReturn extends Component
 
     private function headline(): string
     {
-        return $this->mail->is_failed ? 'Got a failed return' : 'Got it back!';
+        if (! $this->mail->is_failed) {
+            return 'Got it back!';
+        }
+
+        return $this->mail->failure_reason
+            ? "Got a failed return · {$this->mail->failure_reason->getLabel()}"
+            : 'Got a failed return';
     }
 
     /**
@@ -114,6 +120,7 @@ class ShowReturn extends Component
         $days = data_get($meta, 'turnaround_days');
 
         $summary = match (true) {
+            $this->mail->is_failed && $this->mail->failure_reason => "{$user} got a failed return from {$player} ({$this->mail->failure_reason->getLabel()})",
             $this->mail->is_failed => "{$user} got a failed return from {$player}",
             $days !== null => "{$user} got a TTM return from {$player} in {$days} days",
             default => "{$user} got a TTM return from {$player}",

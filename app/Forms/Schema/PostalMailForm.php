@@ -3,6 +3,7 @@
 namespace App\Forms\Schema;
 
 use App\Actions\CreateFeedItem;
+use App\Enums\FailureReason;
 use App\Models\FeeMaterial;
 use App\Models\PostalMail;
 use App\Models\Signer;
@@ -12,6 +13,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Facades\DB;
 
 class PostalMailForm
@@ -41,10 +43,44 @@ class PostalMailForm
                     TextInput::make('name'),
                 ])
                 ->createOptionUsing(fn (array $data) => FeeMaterial::create($data)->id),
-            Toggle::make('is_failed')
-                ->label('Failed to return?'),
+            ...self::failureFields(),
             Textarea::make('comment')->maxLength(255),
         ];
+    }
+
+    /**
+     * The failed toggle and the "What happened?" reason it reveals.
+     *
+     * @return array<int, Toggle|Select>
+     */
+    public static function failureFields(string $toggleLabel = 'Failed to return?'): array
+    {
+        return [
+            Toggle::make('is_failed')
+                ->label($toggleLabel)
+                ->live(),
+            Select::make('failure_reason')
+                ->label('What happened?')
+                ->options(FailureReason::class)
+                ->visible(fn (Get $get): bool => (bool) $get('is_failed'))
+                ->required(fn (Get $get): bool => (bool) $get('is_failed'))
+                ->live(),
+        ];
+    }
+
+    /**
+     * Drop any stale reason when the send is no longer marked as failed.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function withFailureReasonCleared(array $data): array
+    {
+        if (! data_get($data, 'is_failed')) {
+            $data['failure_reason'] = null;
+        }
+
+        return $data;
     }
 
     public static function shouldBeVisibleFor(?User $user): bool
@@ -61,7 +97,7 @@ class PostalMailForm
         return DB::transaction(function () use ($data) {
             $postalMail = request()->user()
                 ->postalMails()
-                ->create(array_merge($data, ['signer_id' => $this->signer->id]));
+                ->create(array_merge(self::withFailureReasonCleared($data), ['signer_id' => $this->signer->id]));
 
             $postalMail->feeMaterials()->attach(data_get($data, 'fee_material_id'));
 

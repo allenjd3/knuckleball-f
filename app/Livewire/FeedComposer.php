@@ -3,7 +3,9 @@
 namespace App\Livewire;
 
 use App\Actions\CreateFeedItem;
+use App\Enums\FailureReason;
 use App\Enums\SetEntryStatus;
+use App\Forms\Schema\PostalMailForm;
 use App\Http\Controllers\ReturnCardController;
 use App\Models\FeeMaterial;
 use App\Models\Player;
@@ -18,6 +20,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Schemas\Components\Utilities\Get;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 
@@ -37,6 +40,11 @@ class FeedComposer extends Component implements HasActions, HasForms
     // Set connection prompt (shown after logging a return if player is in Need It sets)
     public bool $setPromptOpen = false;
     public array $setPromptEntries = [];
+
+    private static function neverReturned(FailureReason|string|null $reason): bool
+    {
+        return ($reason instanceof FailureReason ? $reason : FailureReason::tryFrom((string) $reason)) === FailureReason::NeverReturned;
+    }
 
     public function submit(): void
     {
@@ -133,9 +141,11 @@ class FeedComposer extends Component implements HasActions, HasForms
                                 return [$pm->id => "{$name} · sent {$date}"];
                             });
                     }),
+                ...PostalMailForm::failureFields('This one failed'),
                 DatePicker::make('returned_date')
                     ->label('Date Returned')
-                    ->required()
+                    ->required(fn (Get $get): bool => ! $get('is_failed'))
+                    ->hidden(fn (Get $get): bool => (bool) $get('is_failed') && self::neverReturned($get('failure_reason')))
                     ->default(now()),
                 Textarea::make('comment')
                     ->label('Note')
@@ -147,6 +157,19 @@ class FeedComposer extends Component implements HasActions, HasForms
                 $postalMail = auth()->user()
                     ->postalMails()
                     ->findOrFail($data['postal_mail_id']);
+
+                if (data_get($data, 'is_failed')) {
+                    $postalMail->update([
+                        'is_failed' => true,
+                        'failure_reason' => $data['failure_reason'],
+                        'returned_date' => self::neverReturned($data['failure_reason']) ? null : data_get($data, 'returned_date'),
+                        'comment' => $data['comment'] ?? $postalMail->comment,
+                    ]);
+
+                    $this->dispatch('feed-updated');
+
+                    return;
+                }
 
                 $postalMail->update([
                     'returned_date' => $data['returned_date'],

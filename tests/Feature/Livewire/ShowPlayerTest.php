@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\CreateFeedItem;
+use App\Enums\FailureReason;
 use App\Jobs\GenerateReturnCard;
 use App\Livewire\ShowPlayer;
 use App\Models\Feed;
@@ -153,6 +154,7 @@ it('can mark a postal mail as failed', function () {
     Livewire::actingAs($postalMail->user)->test(ShowPlayer::class, ['player' => $postalMail->player])
         ->callAction(TestAction::make('edit')->table($postalMail), [
             'is_failed' => true,
+            'failure_reason' => FailureReason::Declined->value,
         ])
         ->assertHasNoActionErrors();
 
@@ -172,6 +174,7 @@ it('shows a returned postal mail as failed and regenerates its share card when m
     Livewire::actingAs($postalMail->user)->test(ShowPlayer::class, ['player' => $player])
         ->callAction(TestAction::make('edit')->table($postalMail), [
             'is_failed' => true,
+            'failure_reason' => FailureReason::Declined->value,
         ])
         ->assertHasNoActionErrors();
 
@@ -198,8 +201,82 @@ it('does not regenerate a share card when an unreturned postal mail is marked fa
     Livewire::actingAs($postalMail->user)->test(ShowPlayer::class, ['player' => $player])
         ->callAction(TestAction::make('edit')->table($postalMail), [
             'is_failed' => true,
+            'failure_reason' => FailureReason::Declined->value,
         ])
         ->assertHasNoActionErrors();
 
     Queue::assertNotPushed(GenerateReturnCard::class);
+});
+
+it('saves the failure reason when marking a postal mail as failed', function () {
+    $player = Player::factory()->create();
+    $postalMail = PostalMail::factory()->unReturned()->create(['signer_id' => $player->signer->id]);
+
+    Livewire::actingAs($postalMail->user)->test(ShowPlayer::class, ['player' => $player])
+        ->callAction(TestAction::make('edit')->table($postalMail), [
+            'is_failed' => true,
+            'failure_reason' => FailureReason::ReturnToSender->value,
+        ])
+        ->assertHasNoActionErrors();
+
+    expect($postalMail->fresh()->failure_reason)->toBe(FailureReason::ReturnToSender);
+});
+
+it('requires a failure reason when marking a postal mail as failed', function () {
+    $player = Player::factory()->create();
+    $postalMail = PostalMail::factory()->unReturned()->create(['signer_id' => $player->signer->id]);
+
+    Livewire::actingAs($postalMail->user)->test(ShowPlayer::class, ['player' => $player])
+        ->callAction(TestAction::make('edit')->table($postalMail), [
+            'is_failed' => true,
+            'failure_reason' => null,
+        ])
+        ->assertHasActionErrors(['failure_reason' => 'required']);
+
+    expect($postalMail->fresh()->is_failed)->toBeFalse();
+});
+
+it('clears the failure reason when a postal mail is no longer failed', function () {
+    $player = Player::factory()->create();
+    $postalMail = PostalMail::factory()->failed()->create([
+        'signer_id' => $player->signer->id,
+        'failure_reason' => FailureReason::Declined,
+    ]);
+
+    Livewire::actingAs($postalMail->user)->test(ShowPlayer::class, ['player' => $player])
+        ->callAction(TestAction::make('edit')->table($postalMail), [
+            'is_failed' => false,
+        ])
+        ->assertHasNoActionErrors();
+
+    expect($postalMail->fresh())
+        ->is_failed->toBeFalse()
+        ->failure_reason->toBeNull();
+});
+
+it('saves the failure reason when creating a failed postal mail', function () {
+    $player = Player::factory()->create();
+    $user = User::factory()->create();
+
+    Livewire::actingAs($user)->test(ShowPlayer::class, ['player' => $player])
+        ->callTableAction('createPostalMail', data: [
+            'fee_material_id' => FeeMaterial::factory()->create()->id,
+            'date_sent' => now()->subWeek(),
+            'is_failed' => true,
+            'failure_reason' => FailureReason::NotAuthentic->value,
+        ])
+        ->assertHasNoTableActionErrors();
+
+    expect($user->postalMails()->sole()->failure_reason)->toBe(FailureReason::NotAuthentic);
+});
+
+it('shows the failure reason in the postal mail table', function () {
+    $player = Player::factory()->create();
+    $postalMail = PostalMail::factory()->failed()->create([
+        'signer_id' => $player->signer->id,
+        'failure_reason' => FailureReason::ReturnedUnsigned,
+    ]);
+
+    Livewire::actingAs($postalMail->user)->test(ShowPlayer::class, ['player' => $player])
+        ->assertSee('Returned unsigned');
 });
