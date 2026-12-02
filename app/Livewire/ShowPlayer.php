@@ -8,6 +8,7 @@ use App\Models\Address;
 use App\Models\Fee;
 use App\Models\Pack;
 use App\Models\Player;
+use App\Models\PostalMail;
 use App\Models\Tag;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
@@ -21,9 +22,9 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -317,12 +318,12 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
                     ->visible(fn (Model $record) => request()->user()?->can('update', $record))
                     ->schema([
                         DatePicker::make('date_sent'),
-                        DatePicker::make('returned_date'),
-                        Toggle::make('is_failed')
-                            ->label('Failed to return'),
+                        DatePicker::make('returned_date')
+                            ->hidden(fn (Get $get): bool => PostalMailForm::hidesReturnedDate($get)),
+                        ...PostalMailForm::failureFields('Failed to return'),
                         Textarea::make('comment')->maxLength(255),
                     ])->using(function (array $data, Model $record) {
-                        $record->update($data);
+                        $record->update(PostalMailForm::normalizeFailureFields($data));
 
                         return $record;
                     }),
@@ -340,7 +341,7 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
                 TextColumn::make('is_failed')
                     ->label('Failed delivery')
                     ->badge()
-                    ->formatStateUsing(fn (bool $state) => $state ? 'Failed' : '')
+                    ->formatStateUsing(fn (bool $state, PostalMail $record): string => $state ? ($record->failure_reason?->getLabel() ?? 'Failed') : '')
                     ->color(fn (bool $state) => $state ? 'danger' : 'success'),
             ])
             ->headerActions([

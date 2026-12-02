@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\CreateFeedItem;
+use App\Enums\FailureReason;
 use App\Jobs\GenerateReturnCard;
 use App\Models\NoCard;
 use App\Models\PostalMail;
@@ -63,4 +64,31 @@ it('does not rebuild the share card for unrelated changes or unreturned mail', f
     $pending->update(['is_failed' => true]);
 
     Queue::assertNotPushed(GenerateReturnCard::class);
+});
+
+it('stores the reason when marked as failed', function () {
+    $postalMail = PostalMail::factory()->unReturned()->create();
+
+    $postalMail->fail(FailureReason::Declined);
+
+    expect($postalMail->fresh())
+        ->is_failed->toBeTrue()
+        ->failure_reason->toBe(FailureReason::Declined);
+});
+
+it('includes the failure reason in its feed meta', function (?FailureReason $reason) {
+    $postalMail = PostalMail::factory()->failed()->create(['failure_reason' => $reason]);
+
+    expect($postalMail->generateMeta())->toHaveKey('failure_reason', $reason?->value);
+})->with([
+    'with a reason' => FailureReason::ReturnToSender,
+    'without a reason' => null,
+]);
+
+it('keeps an existing reason when marked as failed again without one', function () {
+    $postalMail = PostalMail::factory()->failed()->create(['failure_reason' => FailureReason::Declined]);
+
+    $postalMail->fail();
+
+    expect($postalMail->fresh()->failure_reason)->toBe(FailureReason::Declined);
 });

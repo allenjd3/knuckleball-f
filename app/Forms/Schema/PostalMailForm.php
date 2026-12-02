@@ -3,6 +3,7 @@
 namespace App\Forms\Schema;
 
 use App\Actions\CreateFeedItem;
+use App\Enums\FailureReason;
 use App\Models\FeeMaterial;
 use App\Models\PostalMail;
 use App\Models\Signer;
@@ -12,6 +13,8 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Utilities\Get;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 class PostalMailForm
@@ -29,7 +32,8 @@ class PostalMailForm
     {
         return [
             DatePicker::make('date_sent')->required(),
-            DatePicker::make('returned_date'),
+            DatePicker::make('returned_date')
+                ->hidden(fn (Get $get): bool => self::hidesReturnedDate($get)),
             Select::make('fee_material_id')
                 ->label('Material')
                 ->required()
@@ -41,10 +45,58 @@ class PostalMailForm
                     TextInput::make('name'),
                 ])
                 ->createOptionUsing(fn (array $data) => FeeMaterial::create($data)->id),
-            Toggle::make('is_failed')
-                ->label('Failed to return?'),
+            ...self::failureFields(),
             Textarea::make('comment')->maxLength(255),
         ];
+    }
+
+    /**
+     * The failed toggle and the "What happened?" reason it reveals.
+     *
+     * @return array<int, Toggle|Select>
+     */
+    public static function failureFields(string $toggleLabel = 'Failed to return?'): array
+    {
+        return [
+            Toggle::make('is_failed')
+                ->label($toggleLabel)
+                ->live(),
+            Select::make('failure_reason')
+                ->label('What happened?')
+                ->options(FailureReason::class)
+                ->visible(fn (Get $get): bool => (bool) $get('is_failed'))
+                ->required(fn (Get $get, ?Model $record): bool => (bool) $get('is_failed') && ! $record?->getAttribute('is_failed'))
+                ->live(),
+        ];
+    }
+
+    public static function isNeverReturned(FailureReason|string|null $reason): bool
+    {
+        return ($reason instanceof FailureReason ? $reason : FailureReason::tryFrom((string) $reason)) === FailureReason::NeverReturned;
+    }
+
+    public static function hidesReturnedDate(Get $get): bool
+    {
+        return (bool) $get('is_failed') && self::isNeverReturned($get('failure_reason'));
+    }
+
+    /**
+     * Drop a stale reason when the send is no longer failed, and the return date when it never came back.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function normalizeFailureFields(array $data): array
+    {
+        if (! data_get($data, 'is_failed')) {
+            $data['failure_reason'] = null;
+        }
+
+        if (array_key_exists('failure_reason', $data) && self::isNeverReturned($data['failure_reason'])) {
+            $data['returned_date'] = null;
+        }
+
+        return $data;
     }
 
     public static function shouldBeVisibleFor(?User $user): bool
@@ -61,7 +113,7 @@ class PostalMailForm
         return DB::transaction(function () use ($data) {
             $postalMail = request()->user()
                 ->postalMails()
-                ->create(array_merge($data, ['signer_id' => $this->signer->id]));
+                ->create(array_merge(self::normalizeFailureFields($data), ['signer_id' => $this->signer->id]));
 
             $postalMail->feeMaterials()->attach(data_get($data, 'fee_material_id'));
 

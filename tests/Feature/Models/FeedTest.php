@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\CreateFeedItem;
+use App\Enums\FailureReason;
 use App\Models\Comment;
 use App\Models\Feed;
 use App\Models\PostalMail;
@@ -91,4 +92,11 @@ it('leaves non postal mail feeds out of the send scopes', function () {
     expect(Feed::query()->pendingSends()->count())->toBe(0)
         ->and(Feed::query()->returnedSends()->count())->toBe(0)
         ->and(Feed::query()->failedSends()->count())->toBe(0);
+});
+
+it('shows the failure reason on a failed return card', function () {
+    $feed = feedFor(PostalMail::factory()->failed()->create(['failure_reason' => FailureReason::ReturnToSender]));
+
+    $this->blade('<x-dynamic-component :component="$feed->componentName()" :$feed />', ['feed' => $feed])
+        ->assertSee('Return to sender (RTS)');
 });

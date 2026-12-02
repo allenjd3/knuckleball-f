@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\FailureReason;
 use App\Models\PostalMail;
 use App\Services\ReturnCardService;
 
@@ -33,4 +34,16 @@ it('describes a failed return as failed', function () {
         ->assertDontSee('Day Return')
         ->assertDontSee('TTM Return')
         ->assertDontSee($mail->date_sent->diffInDays($mail->returned_date) . ' Days');
+});
+
+it('includes the failure reason on a failed return', function () {
+    $mail = PostalMail::factory()->failed()->create([
+        'returned_date' => now()->subDay(),
+        'failure_reason' => FailureReason::NotAuthentic,
+    ]);
+
+    get(route('returns.show', $mail))
+        ->assertSuccessful()
+        ->assertSee('Got a failed return · Secretarial / autopen')
+        ->assertSee('got a failed return from ' . $mail->player->name . ' (Secretarial / autopen)', false);
 });

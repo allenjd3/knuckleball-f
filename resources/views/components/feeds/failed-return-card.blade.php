@@ -11,7 +11,7 @@
                 <p class="text-xs text-gray-400 mt-0.5">
                     <span class="inline-flex items-center gap-1 font-semibold text-red-500">
                         <x-heroicon-o-x-circle class="size-3.5" />
-                        Failed
+                        {{ $statusLabel }}
                     </span>
                     @if ($dateSent)
                         <span class="mx-1">·</span>{{ $dateSent }}@if ($dateReturned) – {{ $dateReturned }}@endif
