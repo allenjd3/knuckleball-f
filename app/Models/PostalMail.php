@@ -6,6 +6,7 @@ use App\Actions\UpdateFeedItem;
 use App\Enums\FailureReason;
 use App\Events\PostalMailDeleted;
 use App\Jobs\GenerateReturnCard;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -68,6 +69,16 @@ class PostalMail extends Model
     public function feeds(): MorphMany
     {
         return $this->morphMany(Feed::class, 'feedable');
+    }
+
+    /**
+     * Failed sends logged before failure reasons existed, or saved without one.
+     *
+     * @param  Builder<PostalMail>  $query
+     */
+    public function scopeUnlabeledFailures(Builder $query): void
+    {
+        $query->where('is_failed', true)->whereNull('failure_reason');
     }
 
     public function getFollowableId(): int

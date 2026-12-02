@@ -3,10 +3,12 @@
 namespace App\Livewire;
 
 use App\Enums\ActivityFilter;
+use App\Enums\FailureReason;
 use App\Filament\Imports\PostalMailImporter;
 use App\Models\CardSet;
 use App\Models\Feed;
 use App\Models\Pack;
+use App\Models\PostalMail;
 use App\Models\User;
 use App\Models\UserSnapshot;
 use App\Notifications\NewFollower;
@@ -27,6 +29,7 @@ use Filament\Schemas\Components\Section;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -185,6 +188,70 @@ class UserProfile extends Component implements HasActions, HasForms
 
         auth()->user()->unfollow($this->user);
         unset($this->user, $this->isFollowing);
+    }
+
+    #[Computed]
+    public function unlabeledFailureCount(): int
+    {
+        if (! $this->isOwner) {
+            return 0;
+        }
+
+        return $this->user->postalMails()->unlabeledFailures()->count();
+    }
+
+    /**
+     * The owner's most recent failed sends that have no reason, labelled 25 at a time.
+     *
+     * @return Collection<int, PostalMail>
+     */
+    #[Computed]
+    public function unlabeledFailures(): Collection
+    {
+        if (! $this->isOwner) {
+            return new Collection;
+        }
+
+        return $this->user->postalMails()
+            ->unlabeledFailures()
+            ->with('signer.signable')
+            ->latest('date_sent')
+            ->limit(25)
+            ->get();
+    }
+
+    public function labelFailuresAction(): Action
+    {
+        return Action::make('labelFailures')
+            ->label('Label them')
+            ->link()
+            ->visible(fn (): bool => $this->unlabeledFailureCount > 0)
+            ->modalHeading('What happened to these sends?')
+            ->modalDescription('Pick a reason for each failed send. Leave any you are unsure about blank.')
+            ->modalSubmitActionLabel('Save')
+            ->schema(fn (): array => $this->unlabeledFailures
+                ->map(fn (PostalMail $postalMail): Select => Select::make("reasons.{$postalMail->id}")
+                    ->label(($postalMail->signer?->signable?->name ?? 'Unknown player') . ' · sent ' . ($postalMail->date_sent?->format('M j, Y') ?? '—'))
+                    ->options(FailureReason::class)
+                    ->placeholder('Not sure'))
+                ->all())
+            ->action(function (array $data): void {
+                abort_unless($this->isOwner, 403);
+
+                $reasons = collect(data_get($data, 'reasons', []))->filter();
+
+                $this->user->postalMails()
+                    ->unlabeledFailures()
+                    ->whereIn('id', $reasons->keys())
+                    ->get()
+                    ->each(fn (PostalMail $postalMail): bool => $postalMail->update([
+                        'failure_reason' => $reasons->get($postalMail->id),
+                    ]));
+
+                app(UserStatsService::class)->forget($this->user);
+
+                unset($this->unlabeledFailureCount, $this->unlabeledFailures, $this->feeds, $this->stats);
+            });
     }
 
     public function followersAction(): Action

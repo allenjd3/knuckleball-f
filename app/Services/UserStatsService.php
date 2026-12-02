@@ -15,7 +15,17 @@ class UserStatsService
 {
     public function compute(User $user): array
     {
-        return Cache::remember("user_stats_{$user->id}", 300, fn () => $this->run($user));
+        return Cache::remember($this->cacheKey($user), 300, fn () => $this->run($user));
+    }
+
+    public function forget(User $user): void
+    {
+        Cache::forget($this->cacheKey($user));
+    }
+
+    private function cacheKey(User $user): string
+    {
+        return "user_stats_{$user->id}";
     }
 
     private function run(User $user): array

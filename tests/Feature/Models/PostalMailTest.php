@@ -92,3 +92,11 @@ it('keeps an existing reason when marked as failed again without one', function 
 
     expect($postalMail->fresh()->failure_reason)->toBe(FailureReason::Declined);
 });
+
+it('scopes to failed sends with no reason', function () {
+    $unlabeled = PostalMail::factory()->failed()->create();
+    PostalMail::factory()->failed()->create(['failure_reason' => FailureReason::Declined]);
+    PostalMail::factory()->unReturned()->create();
+
+    expect(PostalMail::query()->unlabeledFailures()->pluck('id')->all())->toBe([$unlabeled->id]);
+});
