@@ -100,3 +100,14 @@ it('scopes to failed sends with no reason', function () {
 
     expect(PostalMail::query()->unlabeledFailures()->pluck('id')->all())->toBe([$unlabeled->id]);
 });
+
+it('counts returned and failed sends toward the response rate, except return to sender', function () {
+    $returned = PostalMail::factory()->returned()->create();
+    $declined = PostalMail::factory()->failed()->create(['failure_reason' => FailureReason::Declined]);
+    $unlabeled = PostalMail::factory()->failed()->create();
+    PostalMail::factory()->failed()->create(['failure_reason' => FailureReason::ReturnToSender]);
+    PostalMail::factory()->unReturned()->create();
+
+    expect(PostalMail::query()->countsTowardResponseRate()->pluck('id')->all())
+        ->toEqualCanonicalizing([$returned->id, $declined->id, $unlabeled->id]);
+});
