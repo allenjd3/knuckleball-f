@@ -157,7 +157,29 @@ it('shows failures on the profile stats card only when there are some', function
         ->assertSee('Failures')
         ->assertSee('2 Return to sender (RTS)');
 
-    $this->get(route('users.profile', $userWithoutFailures))
-        ->assertOk()
-        ->assertDontSee('2 Return to sender (RTS)');
+    $this->get(route('users.profile', $userWithoutFailures))->assertOk();
+
+    $this->blade('<x-stats-card :stats="$stats"><x-slot:header></x-slot:header></x-stats-card>', [
+        'stats' => app(UserStatsService::class)->compute($userWithoutFailures),
+    ])->assertDontSee('Failures');
+});
+
+it('summarizes failures as the top two reasons plus the rest as other', function () {
+    $user = User::factory()->create();
+    PostalMail::factory()->for($user)->failed()->count(3)->create(['failure_reason' => FailureReason::ReturnToSender]);
+    PostalMail::factory()->for($user)->failed()->count(2)->create(['failure_reason' => FailureReason::Declined]);
+    PostalMail::factory()->for($user)->failed()->create(['failure_reason' => FailureReason::ReturnedUnsigned]);
+    PostalMail::factory()->for($user)->failed()->create(['failure_reason' => null]);
+
+    expect(app(UserStatsService::class)->compute($user)['failures_summary'])
+        ->toBe('3 Return to sender (RTS) · 2 Declined to sign · 2 other');
+});
+
+it('lists every reason when there are two or fewer', function () {
+    $user = User::factory()->create();
+    PostalMail::factory()->for($user)->failed()->count(2)->create(['failure_reason' => FailureReason::ReturnToSender]);
+    PostalMail::factory()->for($user)->failed()->create(['failure_reason' => null]);
+
+    expect(app(UserStatsService::class)->compute($user)['failures_summary'])
+        ->toBe('2 Return to sender (RTS) · 1 Unlabeled');
 });

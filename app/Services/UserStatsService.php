@@ -8,6 +8,7 @@ use App\Models\Player;
 use App\Models\PostalMail;
 use App\Models\User;
 use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 class UserStatsService
@@ -116,6 +117,7 @@ class UserStatsService
             'success_rate' => $successRate,
             'total_failures' => $failuresByReason->sum(),
             'failures_by_reason' => $failuresByReason->all(),
+            'failures_summary' => $this->failuresSummary($failuresByReason),
             'unique_players' => $uniquePlayers,
             'first_send' => $firstSend,
             'most_recent_return' => $mostRecentReturn,
@@ -136,5 +138,20 @@ class UserStatsService
                 'reaction_count' => $mostReacted->reactions_count,
             ] : null,
         ];
+    }
+
+    /**
+     * The two most common reasons, with the rest folded into "N other".
+     *
+     * @param  Collection<string, int>  $failuresByReason
+     */
+    private function failuresSummary(Collection $failuresByReason): string
+    {
+        $otherCount = $failuresByReason->skip(2)->sum();
+
+        return $failuresByReason->take(2)
+            ->map(fn (int $count, string $label): string => "{$count} {$label}")
+            ->when($otherCount > 0, fn (Collection $parts): Collection => $parts->push("{$otherCount} other"))
+            ->implode(' · ');
     }
 }

@@ -56,11 +56,7 @@
                     <x-heroicon-o-x-circle class="size-4 sm:size-5 text-white/70 shrink-0" />
                     Failures
                 </div>
-                <span class="text-sm font-semibold text-right">
-                    @foreach (data_get($stats, 'failures_by_reason', []) as $label => $count)
-                        {{ $count }} {{ $label }}@unless ($loop->last) · @endunless
-                    @endforeach
-                </span>
+                <span class="text-sm font-semibold text-right">{{ data_get($stats, 'failures_summary') }}</span>
             </div>
         @endif
         @if (data_get($stats, 'favorite_team'))
