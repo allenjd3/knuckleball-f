@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\FailureReason;
 use App\Models\Feed;
 use App\Models\Player;
 use App\Models\PostalMail;
@@ -28,7 +29,15 @@ class UserStatsService
             ->where('postal_mails.user_id', $user->id)
             ->whereNotNull('postal_mails.date_sent');
 
-        $withReturns = (clone $base)->whereNotNull('postal_mails.returned_date');
+        $withReturns = (clone $base)
+            ->whereNotNull('postal_mails.returned_date')
+            ->where('postal_mails.is_failed', false);
+
+        $failuresByReason = (clone $base)
+            ->where('postal_mails.is_failed', true)
+            ->pluck('failure_reason')
+            ->countBy(fn (?FailureReason $reason): string => $reason?->getLabel() ?? 'Unlabeled')
+            ->sortDesc();
 
         // ── headline numbers ──────────────────────────────────────────────────
         $totalSends = (clone $base)->count();
@@ -91,6 +100,7 @@ class UserStatsService
                 ->from('postal_mails')
                 ->whereColumn('postal_mails.id', 'feeds.feedable_id')
                 ->whereNotNull('postal_mails.returned_date')
+                ->where('postal_mails.is_failed', false)
             )
             ->withCount('reactions')
             ->orderByDesc('reactions_count')
@@ -104,6 +114,8 @@ class UserStatsService
             'total_sends' => $totalSends,
             'total_returns' => $totalReturns,
             'success_rate' => $successRate,
+            'total_failures' => $failuresByReason->sum(),
+            'failures_by_reason' => $failuresByReason->all(),
             'unique_players' => $uniquePlayers,
             'first_send' => $firstSend,
             'most_recent_return' => $mostRecentReturn,
