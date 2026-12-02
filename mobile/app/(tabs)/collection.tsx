@@ -5,6 +5,7 @@ import { Alert, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Vie
 
 import { CollectionCardRow } from '@/components/collection/CollectionCardRow';
 import { ListingSheet } from '@/components/collection/ListingSheet';
+import { ReturnSheet } from '@/components/collection/ReturnSheet';
 import { PackGrid } from '@/components/collection/PackGrid';
 import { TrackedSetRow } from '@/components/collection/TrackedSetRow';
 import { Chip } from '@/components/ui/Chip';
@@ -46,7 +47,22 @@ export default function CollectionScreen() {
     [cardFilter, location],
   );
 
-  const { cards, locations, loading, load, changeStatus, toggleForSale, unlist, saveListing, listingCard, editListing, closeListing } = useCollection(filters);
+  const {
+    cards,
+    locations,
+    loading,
+    load,
+    changeStatus,
+    toggleForSale,
+    unlist,
+    saveListing,
+    listingCard,
+    editListing,
+    closeListing,
+    returningCard,
+    saveReturn,
+    closeReturn,
+  } = useCollection(filters);
 
   const [sets, setSets] = useState<TrackedSet[]>([]);
   const [spareCount, setSpareCount] = useState(0);
@@ -143,6 +159,7 @@ export default function CollectionScreen() {
         />
       )}
       <ListingSheet card={listingCard} onSave={saveListing} onUnlist={unlist} onClose={closeListing} />
+      <ReturnSheet card={returningCard} onSaved={saveReturn} onClose={closeReturn} />
 
       {view === 'sets' && (
         <FlatList

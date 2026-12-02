@@ -36,7 +36,23 @@ export function useCollection(filters: CollectionFilters) {
 
   const [listingCard, setListingCard] = useState<UserCard | null>(null);
 
-  const changeStatus = useCallback((card: UserCard, status: TtmStatus) => patch(card, { ttm_status: status }), [patch]);
+  const [returningCard, setReturningCard] = useState<UserCard | null>(null);
+
+  /** Marking a card Signed opens the return sheet for a photo and card info first. */
+  const changeStatus = useCallback(
+    (card: UserCard, status: TtmStatus) => {
+      if (status === 'signed' && card.ttm_status !== 'signed') {
+        setReturningCard(card);
+      } else {
+        patch(card, { ttm_status: status });
+      }
+    },
+    [patch],
+  );
+
+  const saveReturn = useCallback((updated: UserCard) => {
+    setCards((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+  }, []);
 
   const unlist = useCallback(
     (card: UserCard) => patch(card, { is_for_sale_or_trade: false, asking_price: null, trade_sale_note: null }),
@@ -73,6 +89,9 @@ export function useCollection(filters: CollectionFilters) {
     listingCard,
     editListing: setListingCard,
     closeListing: () => setListingCard(null),
+    returningCard,
+    saveReturn,
+    closeReturn: () => setReturningCard(null),
   };
 }
 

@@ -9,13 +9,13 @@ import { Fonts } from '@/constants/Fonts';
 import { api } from '@/lib/api';
 import type { UserCard, UserCardUpdate } from '@/lib/api/types';
 
-const SPORTS = ['baseball', 'basketball', 'football', 'hockey', 'soccer', 'wrestling', 'golf', 'tennis', 'racing', 'boxing', 'mma'];
+export const SPORTS = ['baseball', 'basketball', 'football', 'hockey', 'soccer', 'wrestling', 'golf', 'tennis', 'racing', 'boxing', 'mma'];
 
-type Form = Record<'player_name' | 'year' | 'brand' | 'set_name' | 'card_number' | 'parallel' | 'storage_location' | 'estimated_raw_value' | 'last_sold_graded_value', string> & {
+export type Form = Record<'player_name' | 'year' | 'brand' | 'set_name' | 'card_number' | 'parallel' | 'storage_location' | 'estimated_raw_value' | 'last_sold_graded_value', string> & {
   sport: string | null;
 };
 
-function formFor(card: UserCard): Form {
+export function formFor(card: UserCard): Form {
   return {
     player_name: card.player_name,
     year: card.card_set?.year ? String(card.card_set.year) : '',
@@ -33,7 +33,7 @@ function formFor(card: UserCard): Form {
 const NUMERIC = new Set<keyof Form>(['year', 'estimated_raw_value', 'last_sold_graded_value']);
 
 /** Only what the member changed, so untouched details are never re-matched. */
-function changesBetween(before: Form, after: Form): UserCardUpdate {
+export function changesBetween(before: Form, after: Form): UserCardUpdate {
   const changes: Record<string, string | number | null> = {};
   for (const key of Object.keys(after) as (keyof Form)[]) {
     const value = after[key]?.trim() || null;
