@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Actions\FlagStaleAddress;
 use App\Forms\Schema\FeeForm;
 use App\Forms\Schema\PostalMailForm;
 use App\Models\Address;
@@ -88,6 +89,19 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
     public function address()
     {
         return $this->player->address();
+    }
+
+    /**
+     * Collectors who recently had mail to the current address returned to sender, once it is flagged.
+     */
+    #[Computed]
+    public function addressReturnToSenderReports(): int
+    {
+        if (! $this->address?->rts_flagged_at) {
+            return 0;
+        }
+
+        return FlagStaleAddress::reportCount($this->address);
     }
 
     #[Computed]
@@ -324,6 +338,7 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
                         Textarea::make('comment')->maxLength(255),
                     ])->using(function (array $data, Model $record) {
                         $record->update(PostalMailForm::normalizeFailureFields($data));
+                        FlagStaleAddress::afterFailure($record);
 
                         return $record;
                     }),

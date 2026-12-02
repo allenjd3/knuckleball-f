@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources;
 
+use App\Actions\FlagStaleAddress;
 use App\Filament\Resources\AddressResource\Pages\CreateAddress;
 use App\Filament\Resources\AddressResource\Pages\EditAddress;
 use App\Filament\Resources\AddressResource\Pages\ListAddresses;
 use App\Models\Address;
 use App\Models\Signer;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -73,6 +75,10 @@ class AddressResource extends Resource
                     ->label('Expires At')
                     ->helperText('Optional. Once passed, the address drops off the player\'s public page but stays here for review/editing.')
                     ->nullable(),
+                DatePicker::make('rts_flagged_at')
+                    ->label('Flagged by RTS reports on')
+                    ->helperText('Set automatically when several collectors report return to sender. Clear it once the address is confirmed.')
+                    ->nullable(),
                 Checkbox::make('rejected')
                     ->label('Reject Address (hide it from review)')
                     ->default(false),
@@ -109,13 +115,30 @@ class AddressResource extends Resource
                     ->formatStateUsing(fn (Address $record) => $record->expires_at
                         ? $record->expires_at->format('M j, Y') . ($record->isExpired() ? ' (expired)' : '')
                         : 'Never'),
+                TextColumn::make('rts_flagged_at')
+                    ->label('RTS reports')
+                    ->badge()
+                    ->color('warning')
+                    ->placeholder('—')
+                    ->formatStateUsing(fn (Address $record): string => FlagStaleAddress::reportCount($record) . ' RTS'),
                 CheckboxColumn::make('rejected'),
             ])
             ->recordActions([
+                Action::make('restore')
+                    ->label('Restore')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->visible(fn (Address $record): bool => $record->rts_flagged_at !== null)
+                    ->requiresConfirmation()
+                    ->modalDescription('Clears the RTS flag and the expiry so the address shows on the player page again.')
+                    ->action(fn (Address $record): bool => $record->update(['rts_flagged_at' => null, 'expires_at' => null])),
                 EditAction::make(),
             ])
             ->filters([
                 TernaryFilter::make('rejected'),
+                Filter::make('rts_flagged')
+                    ->label('Flagged by RTS reports')
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query->whereNotNull('rts_flagged_at')),
                 Filter::make('expired')
                     ->label('Expired')
                     ->toggle()

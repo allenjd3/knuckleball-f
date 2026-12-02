@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Actions\FlagStaleAddress;
 use App\Enums\ActivityFilter;
 use App\Enums\FailureReason;
 use App\Filament\Imports\PostalMailImporter;
@@ -244,9 +245,11 @@ class UserProfile extends Component implements HasActions, HasForms
                     ->unlabeledFailures()
                     ->whereIn('id', $reasons->keys())
                     ->get()
-                    ->each(fn (PostalMail $postalMail): bool => $postalMail->update([
-                        'failure_reason' => $reasons->get($postalMail->id),
-                    ]));
+                    ->each(function (PostalMail $postalMail) use ($reasons): void {
+                        $postalMail->update(['failure_reason' => $reasons->get($postalMail->id)]);
+
+                        FlagStaleAddress::afterFailure($postalMail);
+                    });
 
                 app(UserStatsService::class)->forget($this->user);
 
