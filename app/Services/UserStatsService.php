@@ -46,7 +46,7 @@ class UserStatsService
         // ── fastest / longest (needs player name) ─────────────────────────────
         $playerJoin = function ($join) {
             $join->on('signers.signable_id', '=', 'players.id')
-                ->where('signers.signable_type', '=', Player::class);
+                ->where('signers.signable_type', '=', (new Player)->getMorphClass());
         };
 
         $withPlayerQuery = (clone $withReturns)

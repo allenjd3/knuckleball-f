@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Player;
 use App\Models\PostalMail;
 use App\Models\User;
 use App\Services\UserStatsService;
@@ -52,4 +53,25 @@ it('renders the profile page without error when stats are served from cache with
 
     // Second request hits the cache
     $this->get(route('users.profile', $user))->assertOk();
+});
+
+it('finds the fastest and longest returns and favorite team for real players', function () {
+    $user = User::factory()->create();
+    $player = Player::factory()->create();
+    PostalMail::factory()->for($user)->create([
+        'signer_id' => $player->signer->id,
+        'date_sent' => now()->subDays(30),
+        'returned_date' => now()->subDays(25),
+    ]);
+    PostalMail::factory()->for($user)->create([
+        'signer_id' => $player->signer->id,
+        'date_sent' => now()->subDays(30),
+        'returned_date' => now()->subDays(10),
+    ]);
+
+    $stats = app(UserStatsService::class)->compute($user);
+
+    expect($stats['fastest_return'])->toMatchArray(['player_name' => $player->name, 'days' => 5])
+        ->and($stats['longest_wait'])->toMatchArray(['player_name' => $player->name, 'days' => 20])
+        ->and($stats['favorite_team'])->toBe($player->team->name);
 });

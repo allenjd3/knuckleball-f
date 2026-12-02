@@ -76,7 +76,7 @@ class TrendingFeed extends Component
             ->selectRaw('players.id, COUNT(postal_mails.id) as send_count')
             ->join('signers', fn ($j) => $j
                 ->on('signers.signable_id', '=', 'players.id')
-                ->where('signers.signable_type', Player::class)
+                ->where('signers.signable_type', (new Player)->getMorphClass())
             )
             ->join('postal_mails', fn ($j) => $j
                 ->on('postal_mails.signer_id', '=', 'signers.id')
