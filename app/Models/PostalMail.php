@@ -81,6 +81,23 @@ class PostalMail extends Model
         $query->where('is_failed', true)->whereNull('failure_reason');
     }
 
+    /**
+     * Sends that got an answer the player is responsible for: returned or failed, except
+     * return-to-sender, which means the address was bad rather than the player not signing.
+     *
+     * @param  Builder<PostalMail>  $query
+     */
+    public function scopeCountsTowardResponseRate(Builder $query): void
+    {
+        $query
+            ->where(fn (Builder $query): Builder => $query
+                ->whereNotNull('postal_mails.returned_date')
+                ->orWhere('postal_mails.is_failed', true))
+            ->where(fn (Builder $query): Builder => $query
+                ->whereNull('postal_mails.failure_reason')
+                ->orWhere('postal_mails.failure_reason', '!=', FailureReason::ReturnToSender));
+    }
+
     public function getFollowableId(): int
     {
         return $this->user_id;

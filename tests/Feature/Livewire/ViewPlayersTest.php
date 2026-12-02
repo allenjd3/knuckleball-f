@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\FailureReason;
 use App\Livewire\ViewPlayers;
 use App\Livewire\ViewPlayersFromCategory;
 use App\Livewire\ViewPlayersFromTeam;
@@ -241,6 +242,26 @@ test('pending postal mails do not count against response rate', function () {
     Livewire::test(ViewPlayers::class)
         ->filterTable('response_rate', 'high')
         ->assertCanSeeTableRecords([$player]);
+});
+
+test('return to sender failures do not count against response rate', function () {
+    $player = Player::factory()->published()->create();
+    PostalMail::factory()->create(['signer_id' => $player->signer->id, 'returned_date' => now(), 'is_failed' => false]);
+    PostalMail::factory()->failed()->count(4)->create(['signer_id' => $player->signer->id, 'failure_reason' => FailureReason::ReturnToSender]);
+
+    $declined = Player::factory()->published()->create();
+    PostalMail::factory()->create(['signer_id' => $declined->signer->id, 'returned_date' => now(), 'is_failed' => false]);
+    PostalMail::factory()->failed()->count(4)->create(['signer_id' => $declined->signer->id, 'failure_reason' => FailureReason::Declined]);
+
+    $component = Livewire::test(ViewPlayers::class)
+        ->filterTable('response_rate', 'high')
+        ->assertCanSeeTableRecords([$player])
+        ->assertCanNotSeeTableRecords([$declined]);
+
+    $row = $component->instance()->getFilteredTableQuery()->find($player->id);
+
+    expect((int) $row->ttm_resolved_count)->toBe(1)
+        ->and((int) $row->ttm_success_count)->toBe(1);
 });
 
 test('players can be filtered by tag', function () {

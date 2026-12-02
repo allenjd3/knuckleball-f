@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\Category;
 use App\Models\Player;
+use App\Models\PostalMail;
 use App\Models\Tag;
 use App\Models\Team;
 use Filament\Actions\Action;
@@ -32,7 +33,6 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
 class ViewPlayers extends Component implements HasActions, HasForms, HasTable
@@ -401,47 +401,66 @@ class ViewPlayers extends Component implements HasActions, HasForms, HasTable
      * Adds correlated-subquery counts for each player used by both the "Response
      * Rate" column and its filter — matching the same definition already used by
      * Signer::responseRate() (app/Models/Signer.php): pending mails (no returned_date
-     * and not failed) are excluded from the rate entirely rather than counting
-     * against the player. Applied here (wrapping whatever query() returns) rather
+     * and not failed) and return-to-sender failures are excluded from the rate
+     * entirely rather than counting against the player (see
+     * PostalMail::scopeCountsTowardResponseRate()). Applied here (wrapping whatever query() returns) rather
      * than inside query() itself, since ViewPlayersFromTeam/ViewPlayersFromCategory
      * override query() without calling parent — this keeps the filter working on
      * every page that shares this table() configuration.
      */
     protected function withReturnStatsSelects(Builder $query): Builder
     {
-        $signableType = (new Player)->getMorphClass();
-
-        $baseSubquery = fn () => DB::table('postal_mails')
-            ->join('signers', 'signers.id', '=', 'postal_mails.signer_id')
-            ->whereColumn('signers.signable_id', 'players.id')
-            ->where('signers.signable_type', $signableType);
-
         return $query->addSelect([
-            'ttm_resolved_count' => $baseSubquery()
-                ->selectRaw('count(*)')
-                ->where(fn ($q) => $q->whereNotNull('postal_mails.returned_date')->orWhere('postal_mails.is_failed', true)),
-            'ttm_success_count' => $baseSubquery()
-                ->selectRaw('count(*)')
-                ->whereNotNull('postal_mails.returned_date')
-                ->where('postal_mails.is_failed', false),
+            'ttm_resolved_count' => $this->resolvedCountSubquery(),
+            'ttm_success_count' => $this->successCountSubquery(),
         ]);
     }
 
     /**
      * Same ttm_resolved_count/ttm_success_count definition as withReturnStatsSelects(),
      * as raw SQL snippets for use inside a WHERE clause (see the response_rate filter).
-     * $signableType comes from the morph map (app/Providers/AppServiceProvider.php),
-     * not user input, so it's safe to inline directly rather than bind.
+     * The SQL comes from the same query builders, with bindings inlined by toRawSql();
+     * none of them are user input.
      *
      * @return array{0: string, 1: string}
      */
     protected function returnStatsSubquerySql(): array
     {
-        $signableType = (new Player)->getMorphClass();
+        return [
+            '(' . $this->resolvedCountSubquery()->toRawSql() . ')',
+            '(' . $this->successCountSubquery()->toRawSql() . ')',
+        ];
+    }
 
-        $resolved = "(select count(*) from postal_mails inner join signers on signers.id = postal_mails.signer_id where signers.signable_id = players.id and signers.signable_type = '{$signableType}' and (postal_mails.returned_date is not null or postal_mails.is_failed = 1))";
-        $success = "(select count(*) from postal_mails inner join signers on signers.id = postal_mails.signer_id where signers.signable_id = players.id and signers.signable_type = '{$signableType}' and postal_mails.returned_date is not null and postal_mails.is_failed = 0)";
+    /**
+     * Sends to the current row's player that count toward its response rate.
+     *
+     * @return Builder<PostalMail>
+     */
+    protected function resolvedCountSubquery(): Builder
+    {
+        return $this->playerPostalMailsSubquery()->countsTowardResponseRate();
+    }
 
-        return [$resolved, $success];
+    /**
+     * @return Builder<PostalMail>
+     */
+    protected function successCountSubquery(): Builder
+    {
+        return $this->playerPostalMailsSubquery()
+            ->whereNotNull('postal_mails.returned_date')
+            ->where('postal_mails.is_failed', false);
+    }
+
+    /**
+     * @return Builder<PostalMail>
+     */
+    protected function playerPostalMailsSubquery(): Builder
+    {
+        return PostalMail::query()
+            ->selectRaw('count(*)')
+            ->join('signers', 'signers.id', '=', 'postal_mails.signer_id')
+            ->whereColumn('signers.signable_id', 'players.id')
+            ->where('signers.signable_type', (new Player)->getMorphClass());
     }
 }

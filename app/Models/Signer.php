@@ -47,10 +47,7 @@ class Signer extends Model
 
     protected function responseRate(): Attribute
     {
-        $totalReturned = $this->postalMails()->where(function ($query) {
-            $query->whereNotNull('returned_date')
-                ->orWhere('is_failed', true);
-        })->count();
+        $totalReturned = $this->postalMails()->countsTowardResponseRate()->count();
 
         $returned = $this->postalMails()->whereNotNull('returned_date')->where('is_failed', false)->count();
         $pending = $this->postalMails()->whereNull('returned_date')->where('is_failed', false)->count();

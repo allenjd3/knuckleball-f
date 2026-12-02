@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\FailureReason;
 use App\Models\Fee;
 use App\Models\InPersonAutograph;
 use App\Models\Player;
@@ -69,4 +70,25 @@ test('last_name is derived from name on save, for sorting the players table alph
 
     $singleName = Player::factory()->create(['name' => 'Pele']);
     expect($singleName->last_name)->toBe('Pele');
+});
+
+test('return to sender failures do not count against the response rate', function (?FailureReason $reason, string $expected) {
+    $player = Player::factory()->create();
+
+    PostalMail::factory()->state(['signer_id' => $player->signer->id])->returned()->create();
+    PostalMail::factory()->state(['signer_id' => $player->signer->id])->failed()->create(['failure_reason' => $reason]);
+
+    expect($player->response_rate)->toBe($expected);
+})->with([
+    'return to sender' => [FailureReason::ReturnToSender, '100% successful. 0 are pending.'],
+    'declined' => [FailureReason::Declined, '50% successful. 0 are pending.'],
+    'no reason' => [null, '50% successful. 0 are pending.'],
+]);
+
+test('only return to sender failures leave the player with no rate', function () {
+    $player = Player::factory()->create();
+
+    PostalMail::factory()->state(['signer_id' => $player->signer->id])->failed()->create(['failure_reason' => FailureReason::ReturnToSender]);
+
+    expect($player->response_rate)->toBe('0 are pending.');
 });
