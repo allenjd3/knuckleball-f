@@ -6,6 +6,7 @@ use App\Models\Feed;
 use App\Models\Player;
 use App\Models\PostalMail;
 use App\Models\User;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\Cache;
 
 class UserStatsService
@@ -44,9 +45,9 @@ class UserStatsService
         $mostRecentReturn = (clone $withReturns)->max('postal_mails.returned_date');
 
         // ── fastest / longest (needs player name) ─────────────────────────────
-        $playerJoin = function ($join) {
+        $playerJoin = function (JoinClause $join): void {
             $join->on('signers.signable_id', '=', 'players.id')
-                ->where('signers.signable_type', '=', Player::class);
+                ->where('signers.signable_type', '=', (new Player)->getMorphClass());
         };
 
         $withPlayerQuery = (clone $withReturns)

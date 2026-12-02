@@ -4,16 +4,12 @@ use App\Livewire\TrendingFeed;
 use App\Models\Feed;
 use App\Models\Player;
 use App\Models\PostalMail;
-use App\Models\Signer;
 use App\Models\User;
 use Livewire\Livewire;
 
 it('renders without a GROUP BY error', function () {
     $player = Player::factory()->create();
-    $signer = Signer::factory()->create([
-        'signable_id' => $player->id,
-        'signable_type' => Player::class,
-    ]);
+    $signer = $player->signer;
     PostalMail::factory()->count(3)->create([
         'signer_id' => $signer->id,
         'date_sent' => now()->subWeek(),
@@ -90,10 +86,7 @@ test('setSort resets offset and perPage', function () {
 it('hides trending player photos from guests but shows them to authenticated users', function () {
     $player = Player::factory()->create();
     $player->media()->create(['url' => 'avatars/test.jpg']);
-    $signer = Signer::factory()->create([
-        'signable_id' => $player->id,
-        'signable_type' => Player::class,
-    ]);
+    $signer = $player->signer;
     PostalMail::factory()->count(3)->create([
         'signer_id' => $signer->id,
         'date_sent' => now()->subWeek(),
@@ -110,10 +103,7 @@ it('hides trending player photos from guests but shows them to authenticated use
 
 it('shows the trending players ranked by send count', function () {
     $topPlayer = Player::factory()->create();
-    $topSigner = Signer::factory()->create([
-        'signable_id' => $topPlayer->id,
-        'signable_type' => Player::class,
-    ]);
+    $topSigner = $topPlayer->signer;
     PostalMail::factory()->count(5)->create([
         'signer_id' => $topSigner->id,
         'date_sent' => now()->subWeek(),
@@ -121,10 +111,7 @@ it('shows the trending players ranked by send count', function () {
     ]);
 
     $otherPlayer = Player::factory()->create();
-    $otherSigner = Signer::factory()->create([
-        'signable_id' => $otherPlayer->id,
-        'signable_type' => Player::class,
-    ]);
+    $otherSigner = $otherPlayer->signer;
     PostalMail::factory()->count(2)->create([
         'signer_id' => $otherSigner->id,
         'date_sent' => now()->subWeek(),
