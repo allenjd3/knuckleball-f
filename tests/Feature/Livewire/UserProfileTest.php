@@ -2,10 +2,12 @@
 
 use App\Actions\CreateFeedItem;
 use App\Enums\ActivityFilter;
+use App\Enums\FailureReason;
 use App\Livewire\UserProfile;
 use App\Models\Feed;
 use App\Models\PostalMail;
 use App\Models\User;
+use App\Services\UserStatsService;
 use Livewire\Livewire;
 
 test('They can see a user\'s profile', function () {
@@ -189,4 +191,88 @@ it('goes back to the first page when the filter changes', function () {
         ->assertSet('paginators.page', 2)
         ->set('activityFilter', 'pending')
         ->assertSet('paginators.page', 1);
+});
+
+it('prompts owners to label failed sends that have no reason', function () {
+    $user = User::factory()->create();
+    PostalMail::factory()->for($user)->failed()->count(2)->create();
+    PostalMail::factory()->for($user)->failed()->create(['failure_reason' => FailureReason::Declined]);
+
+    Livewire::actingAs($user)
+        ->test(UserProfile::class, ['user' => $user->slug])
+        ->assertSee("2 of your failed sends don't say what happened.")
+        ->assertActionVisible('labelFailures');
+});
+
+it('counts every unlabeled failure even past the 25 shown at a time', function () {
+    $user = User::factory()->create();
+    PostalMail::factory()->for($user)->failed()->count(30)->create();
+
+    $component = Livewire::actingAs($user)
+        ->test(UserProfile::class, ['user' => $user->slug])
+        ->assertSee("30 of your failed sends don't say what happened.");
+
+    expect($component->instance()->unlabeledFailures)->toHaveCount(25);
+});
+
+it('saves the reasons picked and leaves the rest unlabeled', function () {
+    $user = User::factory()->create();
+    $toLabel = PostalMail::factory()->for($user)->failed()->create();
+    $notSure = PostalMail::factory()->for($user)->failed()->create();
+    $othersSend = PostalMail::factory()->failed()->create();
+
+    Livewire::actingAs($user)
+        ->test(UserProfile::class, ['user' => $user->slug])
+        ->callAction('labelFailures', data: [
+            'reasons' => [
+                $toLabel->id => FailureReason::ReturnToSender->value,
+                $notSure->id => null,
+                $othersSend->id => FailureReason::Declined->value,
+            ],
+        ])
+        ->assertHasNoActionErrors()
+        ->assertSee("1 of your failed sends doesn't say what happened.");
+
+    expect($toLabel->fresh()->failure_reason)->toBe(FailureReason::ReturnToSender)
+        ->and($notSure->fresh()->failure_reason)->toBeNull()
+        ->and($othersSend->fresh()->failure_reason)->toBeNull();
+});
+
+it('hides the prompt once every failure is labeled', function () {
+    $user = User::factory()->create();
+    $postalMail = PostalMail::factory()->for($user)->failed()->create();
+
+    Livewire::actingAs($user)
+        ->test(UserProfile::class, ['user' => $user->slug])
+        ->callAction('labelFailures', data: [
+            'reasons' => [$postalMail->id => FailureReason::NeverReturned->value],
+        ])
+        ->assertHasNoActionErrors()
+        ->assertActionHidden('labelFailures')
+        ->assertDontSee('say what happened');
+});
+
+it('refreshes the stats after labeling failures', function () {
+    $user = User::factory()->create();
+    $postalMail = PostalMail::factory()->for($user)->failed()->create();
+    app(UserStatsService::class)->compute($user);
+
+    Livewire::actingAs($user)
+        ->test(UserProfile::class, ['user' => $user->slug])
+        ->callAction('labelFailures', data: [
+            'reasons' => [$postalMail->id => FailureReason::Declined->value],
+        ])
+        ->assertHasNoActionErrors();
+
+    expect(app(UserStatsService::class)->compute($user)['failures_by_reason'])->toBe(['Declined to sign' => 1]);
+});
+
+it('does not show the label prompt to other users', function () {
+    $owner = User::factory()->create();
+    PostalMail::factory()->for($owner)->failed()->create();
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(UserProfile::class, ['user' => $owner->slug])
+        ->assertActionHidden('labelFailures')
+        ->assertDontSee('say what happened');
 });
