@@ -6,6 +6,7 @@ import { Alert } from 'react-native';
 import { api, ApiError } from '@/lib/api';
 import type { ScanResult, TtmStatus } from '@/lib/api/types';
 import { HOT_SIGNER_SCORE } from '@/lib/config';
+import { readCardText } from '@/lib/scanner/readCardText';
 
 export type ScanItemStatus = 'queued' | 'uploading' | 'done' | 'error';
 
@@ -63,8 +64,8 @@ export function useScanQueue(onRemainingScans?: (remaining: number | null) => vo
       inFlight.current.add(item.id);
       update(item.id, { status: 'uploading', error: undefined });
       try {
-        const uri = await prepareCardImage(item.localUri);
-        const result = await api.cards.scan({ uri, storageLocation: item.storageLocation, autoAddToSet: item.autoAddToSet, isSigned: item.isSigned });
+        const [uri, readText] = await Promise.all([prepareCardImage(item.localUri), readCardText(item.localUri)]);
+        const result = await api.cards.scan({ uri, storageLocation: item.storageLocation, autoAddToSet: item.autoAddToSet, isSigned: item.isSigned, readText });
         update(item.id, { status: 'done', result });
         onRemainingScans?.(result.remaining_free_scans);
         celebrate(result).catch(() => undefined);

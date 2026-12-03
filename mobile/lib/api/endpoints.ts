@@ -58,10 +58,12 @@ export interface ScanUpload {
   storageLocation?: string | null;
   autoAddToSet: boolean;
   isSigned: boolean;
+  /** Text the phone read off the card, so the server can check its own catalog first. */
+  readText?: string[];
 }
 
 export const cards = {
-  scan: async ({ uri, storageLocation, autoAddToSet, isSigned }: ScanUpload, signal?: AbortSignal) => {
+  scan: async ({ uri, storageLocation, autoAddToSet, isSigned, readText = [] }: ScanUpload, signal?: AbortSignal) => {
     const form = new FormData();
     // Expo's fetch rejects React Native's { uri, name, type } descriptors, so send real file contents.
     const image = Platform.OS === 'web' ? await (await fetch(uri)).blob() : (new File(uri) as unknown as Blob);
@@ -69,6 +71,7 @@ export const cards = {
     if (storageLocation) form.append('storage_location', storageLocation);
     form.append('is_signed', isSigned ? '1' : '0');
     form.append('auto_add_to_set', autoAddToSet ? '1' : '0');
+    readText.forEach((line) => form.append('read_text[]', line));
 
     return request<ScanResult>('/cards/scan', { method: 'POST', body: form, signal });
   },
