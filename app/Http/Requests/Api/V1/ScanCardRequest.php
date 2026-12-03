@@ -21,6 +21,8 @@ class ScanCardRequest extends FormRequest
             'storage_location' => ['nullable', 'string', 'max:120'],
             'is_signed' => ['nullable', 'boolean'],
             'auto_add_to_set' => ['nullable', 'boolean'],
+            'read_text' => ['nullable', 'array', 'max:200'],
+            'read_text.*' => ['nullable', 'string', 'max:300'],
         ];
     }
 
