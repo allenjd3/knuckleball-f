@@ -3,6 +3,7 @@
 namespace App\Forms\Schema;
 
 use App\Actions\CreateFeedItem;
+use App\Actions\FlagStaleAddress;
 use App\Enums\FailureReason;
 use App\Models\FeeMaterial;
 use App\Models\PostalMail;
@@ -118,6 +119,8 @@ class PostalMailForm
             $postalMail->feeMaterials()->attach(data_get($data, 'fee_material_id'));
 
             CreateFeedItem::execute(feedItem: $postalMail, comment: $postalMail->comment);
+
+            FlagStaleAddress::afterFailure($postalMail);
 
             return $postalMail;
         });

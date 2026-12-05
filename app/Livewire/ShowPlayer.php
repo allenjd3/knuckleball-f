@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Actions\FlagStaleAddress;
 use App\Forms\Schema\FeeForm;
 use App\Forms\Schema\PostalMailForm;
 use App\Models\Address;
@@ -88,6 +89,25 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
     public function address()
     {
         return $this->player->address();
+    }
+
+    /**
+     * Why the current address may be outdated, once it has been flagged by return-to-sender reports.
+     */
+    #[Computed]
+    public function addressStaleWarning(): ?string
+    {
+        if (! $this->address?->rts_flagged_at) {
+            return null;
+        }
+
+        $reports = FlagStaleAddress::reportCount($this->address);
+
+        if ($reports >= FlagStaleAddress::FLAG_THRESHOLD) {
+            return "{$reports} collectors recently had mail to this address returned to sender. It may be outdated.";
+        }
+
+        return 'Mail to this player was recently returned to sender. This address may be outdated.';
     }
 
     #[Computed]
@@ -324,6 +344,7 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
                         Textarea::make('comment')->maxLength(255),
                     ])->using(function (array $data, Model $record) {
                         $record->update(PostalMailForm::normalizeFailureFields($data));
+                        FlagStaleAddress::afterFailure($record);
 
                         return $record;
                     }),
