@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\AddressResource\Pages\CreateAddress;
 use App\Filament\Resources\AddressResource\Pages\EditAddress;
 use App\Filament\Resources\AddressResource\Pages\ListAddresses;
+use App\Forms\Schema\AddressForm;
 use App\Models\Address;
 use App\Models\Signer;
 use BackedEnum;
@@ -15,7 +16,6 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\CheckboxColumn;
@@ -36,26 +36,7 @@ class AddressResource extends Resource
     {
         return $schema
             ->components([
-                TextInput::make('address_1')
-                    ->required()
-                    ->string()
-                    ->maxLength(255),
-                TextInput::make('address_2')
-                    ->nullable()
-                    ->string()
-                    ->maxLength(255),
-                TextInput::make('city')
-                    ->required()
-                    ->string()
-                    ->maxLength(255),
-                TextInput::make('state')
-                    ->required()
-                    ->string()
-                    ->maxLength(255),
-                TextInput::make('postal_code')
-                    ->required()
-                    ->string()
-                    ->maxLength(255),
+                ...AddressForm::schema(),
                 Select::make('signer_id')
                     ->label('Signer')
                     ->options(
@@ -83,6 +64,11 @@ class AddressResource extends Resource
     {
         return $table
             ->columns([
+                TextColumn::make('type')
+                    ->badge(),
+                TextColumn::make('email')
+                    ->searchable()
+                    ->toggleable(),
                 TextColumn::make('address_1')
                     ->searchable()
                     ->label('Address 1'),
