@@ -86,10 +86,10 @@
                             <p>{{ $this->address->address_2 }}</p>
                             <p>{{ $this->address->city }}, {{ $this->address->state }}</p>
                             <p>{{ $this->address->postal_code }}</p>
-                            @if ($this->addressReturnToSenderReports > 0)
+                            @if ($this->addressStaleWarning)
                                 <p class="mt-2 flex items-start gap-1.5 text-sm font-semibold text-amber-600">
                                     <x-heroicon-o-exclamation-triangle class="size-4 shrink-0 mt-0.5" />
-                                    {{ $this->addressReturnToSenderReports }} collectors recently had mail to this address returned to sender. It may be outdated.
+                                    {{ $this->addressStaleWarning }}
                                 </p>
                             @endif
                         @else

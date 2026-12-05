@@ -92,16 +92,22 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
     }
 
     /**
-     * Collectors who recently had mail to the current address returned to sender, once it is flagged.
+     * Why the current address may be outdated, once it has been flagged by return-to-sender reports.
      */
     #[Computed]
-    public function addressReturnToSenderReports(): int
+    public function addressStaleWarning(): ?string
     {
         if (! $this->address?->rts_flagged_at) {
-            return 0;
+            return null;
         }
 
-        return FlagStaleAddress::reportCount($this->address);
+        $reports = FlagStaleAddress::reportCount($this->address);
+
+        if ($reports >= FlagStaleAddress::FLAG_THRESHOLD) {
+            return "{$reports} collectors recently had mail to this address returned to sender. It may be outdated.";
+        }
+
+        return 'Mail to this player was recently returned to sender. This address may be outdated.';
     }
 
     #[Computed]

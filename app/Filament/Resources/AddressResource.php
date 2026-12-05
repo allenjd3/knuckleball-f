@@ -116,11 +116,11 @@ class AddressResource extends Resource
                         ? $record->expires_at->format('M j, Y') . ($record->isExpired() ? ' (expired)' : '')
                         : 'Never'),
                 TextColumn::make('rts_flagged_at')
-                    ->label('RTS reports')
+                    ->label('RTS flagged')
                     ->badge()
                     ->color('warning')
                     ->placeholder('—')
-                    ->formatStateUsing(fn (Address $record): string => FlagStaleAddress::reportCount($record) . ' RTS'),
+                    ->date(),
                 CheckboxColumn::make('rejected'),
             ])
             ->recordActions([
@@ -129,8 +129,10 @@ class AddressResource extends Resource
                     ->icon('heroicon-o-arrow-uturn-left')
                     ->visible(fn (Address $record): bool => $record->rts_flagged_at !== null)
                     ->requiresConfirmation()
-                    ->modalDescription('Clears the RTS flag and the expiry so the address shows on the player page again.')
-                    ->action(fn (Address $record): bool => $record->update(['rts_flagged_at' => null, 'expires_at' => null])),
+                    ->modalDescription('Clears the RTS flag, undoes an expiry the RTS reports set, and counts only new reports from now on. An expiry date set by hand is kept.')
+                    ->action(function (Address $record): void {
+                        FlagStaleAddress::restore($record);
+                    }),
                 EditAction::make(),
             ])
             ->filters([

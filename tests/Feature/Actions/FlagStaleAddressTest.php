@@ -179,7 +179,10 @@ it('lets admins find flagged addresses and restore them', function () {
     $this->actingAs(User::factory()->isSuperAdmin()->create());
     $player = Player::factory()->create();
     $flagged = currentAddressFor($player);
-    $flagged->update(['rts_flagged_at' => now(), 'expires_at' => now()->subMinute()]);
+    rtsReport($player);
+    rtsReport($player);
+    rtsReport($player);
+    FlagStaleAddress::execute($player->signer);
     $other = Address::factory()->published()->create(['signer_id' => Player::factory()->create()->signer->id]);
 
     Livewire::test(ListAddresses::class)
@@ -192,7 +195,89 @@ it('lets admins find flagged addresses and restore them', function () {
     expect($flagged->fresh())
         ->rts_flagged_at->toBeNull()
         ->expires_at->toBeNull()
+        ->rts_expired_at->toBeNull()
         ->and($player->fresh()->address()?->id)->toBe($flagged->id);
+});
+
+it('does not re-expire a restored address on old reports', function () {
+    $player = Player::factory()->create();
+    $address = currentAddressFor($player);
+    $reports = collect([rtsReport($player), rtsReport($player), rtsReport($player)]);
+    FlagStaleAddress::execute($player->signer);
+
+    $this->travel(1)->days();
+    FlagStaleAddress::restore($address->fresh());
+    rtsReport($player, ['user_id' => $reports->first()->user_id, 'date_sent' => now()->subWeek()]);
+    FlagStaleAddress::execute($player->signer);
+
+    expect($address->fresh())
+        ->rts_flagged_at->toBeNull()
+        ->isExpired()->toBeFalse()
+        ->and(FlagStaleAddress::reportCount($address->fresh()))->toBe(0);
+});
+
+it('keeps an expiry an admin set by hand when restoring', function () {
+    $player = Player::factory()->create();
+    $address = currentAddressFor($player);
+    $plannedExpiry = now()->addMonths(2)->startOfSecond();
+    $address->update(['rts_flagged_at' => now(), 'expires_at' => $plannedExpiry]);
+
+    FlagStaleAddress::restore($address);
+
+    expect($address->fresh())
+        ->rts_flagged_at->toBeNull()
+        ->expires_at->toEqual($plannedExpiry);
+});
+
+it('flags an older address that takes over without counting reports about the expired one', function () {
+    $player = Player::factory()->create();
+    $older = Address::factory()->published()->create([
+        'signer_id' => $player->signer->id,
+        'published_at' => now()->subMonths(6),
+        'created_at' => now()->subMonths(6),
+    ]);
+    $newer = currentAddressFor($player);
+    rtsReport($player);
+    rtsReport($player);
+    rtsReport($player);
+
+    FlagStaleAddress::execute($player->signer);
+
+    expect($newer->fresh()->isExpired())->toBeTrue()
+        ->and($player->fresh()->address()?->id)->toBe($older->id)
+        ->and($older->fresh()->rts_flagged_at)->not->toBeNull()
+        ->and(FlagStaleAddress::reportCount($older->fresh()))->toBe(0);
+
+    rtsReport($player, ['date_sent' => now()->subMonths(2)]);
+    FlagStaleAddress::execute($player->signer);
+
+    expect($older->fresh()->isExpired())->toBeFalse();
+});
+
+it('warns without a count when an address is flagged with fewer reports than the threshold', function () {
+    $player = Player::factory()->create();
+    currentAddressFor($player)->update(['rts_flagged_at' => now()]);
+    rtsReport($player);
+
+    Livewire::actingAs(User::factory()->isSuperAdmin()->create())->test(ShowPlayer::class, ['player' => $player])
+        ->assertSee('This address may be outdated.')
+        ->assertDontSee('1 collectors');
+});
+
+it('re-checks the address when a return to sender send gets a corrected date', function () {
+    $player = Player::factory()->create();
+    $address = currentAddressFor($player);
+    rtsReport($player);
+    $misdated = rtsReport($player, ['date_sent' => now()->subYear()]);
+    FlagStaleAddress::execute($player->signer);
+
+    expect($address->fresh()->rts_flagged_at)->toBeNull();
+
+    $misdated = $misdated->fresh();
+    $misdated->update(['date_sent' => now()->subDays(3)]);
+    FlagStaleAddress::afterFailure($misdated);
+
+    expect($address->fresh()->rts_flagged_at)->not->toBeNull();
 });
 
 it('flags the address when a return to sender send is created on the player page', function () {
