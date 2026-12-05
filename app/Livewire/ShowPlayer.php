@@ -317,6 +317,7 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
                 EditAction::make()
                     ->visible(fn (Model $record) => request()->user()?->can('update', $record))
                     ->schema([
+                        PostalMailForm::methodField(),
                         DatePicker::make('date_sent'),
                         DatePicker::make('returned_date')
                             ->hidden(fn (Get $get): bool => PostalMailForm::hidesReturnedDate($get)),

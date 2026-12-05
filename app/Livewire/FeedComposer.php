@@ -122,6 +122,7 @@ class FeedComposer extends Component implements HasActions, HasForms
                     ->label('Pending Send')
                     ->required()
                     ->searchable()
+                    ->live()
                     ->options(function () {
                         return auth()->user()
                             ->postalMails()
@@ -134,7 +135,9 @@ class FeedComposer extends Component implements HasActions, HasForms
                                 $name = optional($pm->player)->name ?? 'Unknown';
                                 $date = $pm->date_sent?->format('M j, Y') ?? '—';
 
-                                return [$pm->id => "{$name} · sent {$date}"];
+                                $method = $pm->method->getLabel();
+
+                                return [$pm->id => "{$name} · {$method} · sent {$date}"];
                             });
                     }),
                 ...PostalMailForm::failureFields('This one failed'),

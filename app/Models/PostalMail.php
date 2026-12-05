@@ -148,7 +148,7 @@ class PostalMail extends Model
                 : null,
             'is_failed' => (bool) $this->is_failed,
             'failure_reason' => $this->failure_reason?->value,
-            'send_method' => $this->method->value,
+            'send_method' => ($this->method ?? SendMethod::Mail)->value,
             'card_photos' => $cardPhotos,
             'cards_count' => $cards->count(),
             ...$overrides,

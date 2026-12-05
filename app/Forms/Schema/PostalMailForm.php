@@ -63,7 +63,8 @@ class PostalMailForm
             ->options(SendMethod::class)
             ->default(SendMethod::Mail)
             ->inline()
-            ->required();
+            ->required()
+            ->live();
     }
 
     /**
@@ -79,11 +80,44 @@ class PostalMailForm
                 ->live(),
             Select::make('failure_reason')
                 ->label('What happened?')
-                ->options(FailureReason::class)
+                ->options(fn (Get $get, ?Model $record): array => self::failureReasonOptions(self::sendMethodFor($get, $record)))
                 ->visible(fn (Get $get): bool => (bool) $get('is_failed'))
                 ->required(fn (Get $get, ?Model $record): bool => (bool) $get('is_failed') && ! $record?->getAttribute('is_failed'))
                 ->live(),
         ];
+    }
+
+    /**
+     * Failure reasons that fit how the send went out. An email request can't come back return-to-sender.
+     *
+     * @return array<string, string>
+     */
+    public static function failureReasonOptions(?SendMethod $method): array
+    {
+        return collect(FailureReason::cases())
+            ->reject(fn (FailureReason $reason): bool => $method === SendMethod::Email && $reason === FailureReason::ReturnToSender)
+            ->mapWithKeys(fn (FailureReason $reason): array => [$reason->value => $reason->getLabel()])
+            ->all();
+    }
+
+    /**
+     * The send method from the form's own method field, the record being edited, or the pending send picked to log a return against.
+     */
+    public static function sendMethodFor(Get $get, ?Model $record = null): ?SendMethod
+    {
+        $method = $get('method');
+
+        if (filled($method)) {
+            return $method instanceof SendMethod ? $method : SendMethod::tryFrom((string) $method);
+        }
+
+        if ($record instanceof PostalMail) {
+            return $record->method;
+        }
+
+        $postalMailId = $get('postal_mail_id');
+
+        return filled($postalMailId) ? PostalMail::query()->find($postalMailId)?->method : null;
     }
 
     public static function isNeverReturned(FailureReason|string|null $reason): bool
