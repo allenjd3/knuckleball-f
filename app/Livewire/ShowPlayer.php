@@ -334,6 +334,9 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
             ->columns([
                 TextColumn::make('user.name'),
                 TextColumn::make('date_sent')->date(),
+                TextColumn::make('method')
+                    ->label('Sent')
+                    ->badge(),
                 TextColumn::make('returned_date')->date(),
                 TextColumn::make('feeMaterials.name')->label('Item'),
                 ImageColumn::make('card.media.url'),

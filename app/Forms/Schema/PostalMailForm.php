@@ -4,11 +4,13 @@ namespace App\Forms\Schema;
 
 use App\Actions\CreateFeedItem;
 use App\Enums\FailureReason;
+use App\Enums\SendMethod;
 use App\Models\FeeMaterial;
 use App\Models\PostalMail;
 use App\Models\Signer;
 use App\Models\User;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -31,6 +33,7 @@ class PostalMailForm
     public static function schema(): array
     {
         return [
+            self::methodField(),
             DatePicker::make('date_sent')->required(),
             DatePicker::make('returned_date')
                 ->hidden(fn (Get $get): bool => self::hidesReturnedDate($get)),
@@ -48,6 +51,19 @@ class PostalMailForm
             ...self::failureFields(),
             Textarea::make('comment')->maxLength(255),
         ];
+    }
+
+    /**
+     * Whether the send went out by mail or as an email request.
+     */
+    public static function methodField(): Radio
+    {
+        return Radio::make('method')
+            ->label('How did you send it?')
+            ->options(SendMethod::class)
+            ->default(SendMethod::Mail)
+            ->inline()
+            ->required();
     }
 
     /**

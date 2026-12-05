@@ -76,6 +76,7 @@ class FeedComposer extends Component implements HasActions, HasForms
                             ->pluck('name', 'id')
                     )
                     ->getOptionLabelUsing(fn ($value) => Player::find($value)?->name),
+                PostalMailForm::methodField(),
                 DatePicker::make('date_sent')
                     ->label('Date Sent')
                     ->required()
@@ -96,6 +97,7 @@ class FeedComposer extends Component implements HasActions, HasForms
 
                 $postalMail = auth()->user()->postalMails()->create([
                     'signer_id' => $player->signer->id,
+                    'method' => $data['method'],
                     'date_sent' => $data['date_sent'],
                     'fee_material_id' => $data['fee_material_id'],
                     'comment' => $data['comment'] ?? null,
