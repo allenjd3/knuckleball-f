@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AddressType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,10 @@ class Address extends Model
     use HasFactory;
 
     protected $guarded = [];
+
+    protected $attributes = [
+        'type' => AddressType::Mail->value,
+    ];
 
     public function scopePublished(Builder $builder)
     {
@@ -31,6 +36,26 @@ class Address extends Model
     public function scopeNotExpired(Builder $builder)
     {
         $builder->where(fn (Builder $q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()));
+    }
+
+    public function scopeLive(Builder $builder): void
+    {
+        $builder->published()->notRejected()->notExpired();
+    }
+
+    public function scopeMailing(Builder $builder): void
+    {
+        $builder->where('type', AddressType::Mail);
+    }
+
+    public function scopeEmail(Builder $builder): void
+    {
+        $builder->where('type', AddressType::Email);
+    }
+
+    public function isEmail(): bool
+    {
+        return $this->type === AddressType::Email;
     }
 
     public function isExpired(): bool
@@ -57,6 +82,7 @@ class Address extends Model
             'rts_counted_from' => 'datetime',
             'rts_expired_at' => 'datetime',
             'reject' => 'boolean',
+            'type' => AddressType::class,
         ];
     }
 }

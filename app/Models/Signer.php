@@ -26,11 +26,11 @@ class Signer extends Model
     }
 
     /**
-     * The newest published address that hasn't been rejected or expired.
+     * The newest live mailing address. Email contacts are looked up separately.
      */
     public function currentAddress(): ?Address
     {
-        return $this->addresses()->latest()->published()->notRejected()->notExpired()->first();
+        return $this->addresses()->mailing()->live()->latest()->first();
     }
 
     public function postalMails(): HasMany

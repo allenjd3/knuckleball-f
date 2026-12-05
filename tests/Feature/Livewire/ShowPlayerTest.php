@@ -1,9 +1,11 @@
 <?php
 
 use App\Actions\CreateFeedItem;
+use App\Enums\AddressType;
 use App\Enums\FailureReason;
 use App\Jobs\GenerateReturnCard;
 use App\Livewire\ShowPlayer;
+use App\Models\Address;
 use App\Models\Feed;
 use App\Models\FeeMaterial;
 use App\Models\Player;
@@ -314,4 +316,86 @@ it('clears the return date when a send is marked as never came back', function (
     expect($postalMail->fresh())
         ->failure_reason->toBe(FailureReason::NeverReturned)
         ->returned_date->toBeNull();
+});
+
+test('it can add an email for autograph requests instead of a mailing address', function () {
+    $user = User::factory()->isSuperAdmin()->create();
+    $player = Player::factory()->create();
+
+    Livewire::actingAs($user)->test(ShowPlayer::class, ['player' => $player])
+        ->callAction('createAddress', data: [
+            'type' => AddressType::Email->value,
+            'email' => 'fanmail@example.com',
+        ])
+        ->assertHasNoActionErrors();
+
+    $address = Address::sole();
+
+    $this->travel(1)->seconds();
+
+    expect($address->type)->toBe(AddressType::Email)
+        ->and($address->email)->toBe('fanmail@example.com')
+        ->and($address->address_1)->toBeNull()
+        ->and($player->emailAddress()?->is($address))->toBeTrue()
+        ->and($player->address())->toBeNull();
+});
+
+test('a mailing address still requires the mailing fields', function () {
+    $user = User::factory()->isSuperAdmin()->create();
+    $player = Player::factory()->create();
+
+    Livewire::actingAs($user)->test(ShowPlayer::class, ['player' => $player])
+        ->callAction('createAddress', data: [
+            'type' => AddressType::Mail->value,
+        ])
+        ->assertHasActionErrors([
+            'address_1' => 'required',
+            'city' => 'required',
+            'state' => 'required',
+            'postal_code' => 'required',
+        ]);
+});
+
+test('an email contact requires a valid email', function () {
+    $user = User::factory()->isSuperAdmin()->create();
+    $player = Player::factory()->create();
+
+    Livewire::actingAs($user)->test(ShowPlayer::class, ['player' => $player])
+        ->callAction('createAddress', data: [
+            'type' => AddressType::Email->value,
+            'email' => 'not-an-email',
+        ])
+        ->assertHasActionErrors(['email' => 'email']);
+});
+
+test('the player page shows both the mailing address and the email contact', function () {
+    $user = User::factory()->create();
+    $player = Player::factory()->published()->create();
+    Address::factory()->published()->create(['signer_id' => $player->signer->id, 'address_1' => '123 Main St']);
+    Address::factory()->published()->email()->create(['signer_id' => $player->signer->id, 'email' => 'fanmail@example.com']);
+
+    $this->actingAs($user)
+        ->get(route('players.show', $player->slug))
+        ->assertSee('123 Main St')
+        ->assertSee('fanmail@example.com')
+        ->assertSee('mailto:fanmail@example.com', false);
+});
+
+test('guests are told a player takes email requests without seeing the email', function () {
+    $player = Player::factory()->published()->create();
+    Address::factory()->published()->email()->create(['signer_id' => $player->signer->id, 'email' => 'fanmail@example.com']);
+
+    $this->get(route('players.show', $player->slug))
+        ->assertSee('This player takes email requests')
+        ->assertDontSee('fanmail@example.com');
+});
+
+test('the email contact is hidden for deceased players', function () {
+    $user = User::factory()->create();
+    $player = Player::factory()->published()->create(['deceased_at' => now()->subYear()]);
+    Address::factory()->published()->email()->create(['signer_id' => $player->signer->id, 'email' => 'fanmail@example.com']);
+
+    $this->actingAs($user)
+        ->get(route('players.show', $player->slug))
+        ->assertDontSee('fanmail@example.com');
 });

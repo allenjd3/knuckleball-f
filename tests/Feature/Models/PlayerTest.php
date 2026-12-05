@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\FailureReason;
+use App\Models\Address;
 use App\Models\Fee;
 use App\Models\InPersonAutograph;
 use App\Models\Player;
@@ -91,4 +92,26 @@ test('only return to sender failures leave the player with no rate', function ()
     PostalMail::factory()->state(['signer_id' => $player->signer->id])->failed()->create(['failure_reason' => FailureReason::ReturnToSender]);
 
     expect($player->response_rate)->toBe('0 are pending.');
+});
+
+test('the current address ignores email contacts', function () {
+    $player = Player::factory()->create();
+    $mailing = Address::factory()->published()->create(['signer_id' => $player->signer->id, 'created_at' => now()->subDay()]);
+    $email = Address::factory()->published()->email()->create(['signer_id' => $player->signer->id]);
+
+    expect($player->address()?->is($mailing))->toBeTrue()
+        ->and($player->emailAddress()?->is($email))->toBeTrue();
+});
+
+test('only living players with a live email contact take email requests', function () {
+    $withEmail = Player::factory()->create();
+    Address::factory()->published()->email()->create(['signer_id' => $withEmail->signer->id]);
+
+    $rejectedEmail = Player::factory()->create();
+    Address::factory()->published()->email()->create(['signer_id' => $rejectedEmail->signer->id, 'rejected' => true]);
+
+    $deceased = Player::factory()->create(['deceased_at' => now()->subYear()]);
+    Address::factory()->published()->email()->create(['signer_id' => $deceased->signer->id]);
+
+    expect(Player::query()->takesEmailRequests()->pluck('id')->all())->toBe([$withEmail->id]);
 });
