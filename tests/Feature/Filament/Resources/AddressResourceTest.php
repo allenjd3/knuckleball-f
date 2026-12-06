@@ -86,3 +86,43 @@ it('lists mailing addresses and email contacts together', function () {
         ->assertCanSeeTableRecords([$email])
         ->assertCanNotSeeTableRecords([$mailing]);
 });
+
+it('clears the mailing fields when a contact is switched to email', function () {
+    $address = Address::factory()->published()->create(['signer_id' => Player::factory()->create()->signer->id]);
+
+    Livewire::test(EditAddress::class, ['record' => $address->getRouteKey()])
+        ->fillForm([
+            'type' => AddressType::Email->value,
+            'email' => 'fanmail@example.com',
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($address->fresh())
+        ->type->toBe(AddressType::Email)
+        ->email->toBe('fanmail@example.com')
+        ->address_1->toBeNull()
+        ->city->toBeNull()
+        ->state->toBeNull()
+        ->postal_code->toBeNull();
+});
+
+it('clears the email when a contact is switched to mail', function () {
+    $address = Address::factory()->published()->email()->create(['signer_id' => Player::factory()->create()->signer->id]);
+
+    Livewire::test(EditAddress::class, ['record' => $address->getRouteKey()])
+        ->fillForm([
+            'type' => AddressType::Mail->value,
+            'address_1' => '1 Main St',
+            'city' => 'Springfield',
+            'state' => 'IL',
+            'postal_code' => '62701',
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($address->fresh())
+        ->type->toBe(AddressType::Mail)
+        ->email->toBeNull()
+        ->address_1->toBe('1 Main St');
+});

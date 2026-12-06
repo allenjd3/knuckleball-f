@@ -297,3 +297,20 @@ it('flags the address when a return to sender send is created on the player page
 
     expect($address->fresh()->rts_flagged_at)->not->toBeNull();
 });
+
+it('flags the mailing address, not a newer email contact', function () {
+    $player = Player::factory()->create();
+    $mailing = currentAddressFor($player);
+    $email = Address::factory()->published()->email()->create(['signer_id' => $player->signer->id]);
+    rtsReport($player);
+    rtsReport($player);
+    rtsReport($player);
+
+    FlagStaleAddress::execute($player->signer);
+
+    expect($mailing->fresh()->isExpired())->toBeTrue()
+        ->and($email->fresh())
+        ->rts_flagged_at->toBeNull()
+        ->isExpired()->toBeFalse()
+        ->and($player->fresh()->emailAddress()?->id)->toBe($email->id);
+});

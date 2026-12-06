@@ -59,6 +59,25 @@ class AddressForm
         ];
     }
 
+    /**
+     * Clear the fields that belong to the other contact type, so switching a contact
+     * from mail to email (or back) doesn't leave the old details behind.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function withoutOtherTypeFields(array $data): array
+    {
+        $type = $data['type'] ?? null;
+        $isEmail = ($type instanceof AddressType ? $type : AddressType::tryFrom((string) $type)) === AddressType::Email;
+
+        $fieldsToClear = $isEmail
+            ? ['address_1', 'address_2', 'city', 'state', 'postal_code']
+            : ['email'];
+
+        return [...$data, ...array_fill_keys($fieldsToClear, null)];
+    }
+
     private static function isMailing(Get $get): bool
     {
         $type = $get('type');
