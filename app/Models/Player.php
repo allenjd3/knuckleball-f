@@ -103,14 +103,15 @@ class Player extends Model
     }
 
     /**
-     * Adds a boolean takes_email_requests attribute without an extra query per player.
+     * Adds a boolean takes_email_requests attribute, matching takesEmailRequests(),
+     * without an extra query per player.
      */
     public function scopeWithTakesEmailRequests(Builder $query): void
     {
-        $query->withExists(['signer as takes_email_requests' => fn (Builder $signer): Builder => $signer->whereHas(
-            'addresses',
-            fn (Builder $address): Builder => $address->email()->live(),
-        )]);
+        $query->withExists(['signer as takes_email_requests' => fn (Builder $signer): Builder => $signer
+            ->whereNull($query->qualifyColumn('deceased_at'))
+            ->whereHas('addresses', fn (Builder $address): Builder => $address->email()->live()),
+        ]);
     }
 
     public function path(): string

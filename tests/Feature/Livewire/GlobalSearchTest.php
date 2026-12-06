@@ -117,3 +117,14 @@ it('does not flag players whose only email contact is unpublished', function () 
         ->set('query', 'griffey')
         ->assertDontSeeHtml('aria-label="Takes email requests"');
 });
+
+it('does not flag deceased players who still have an email contact', function () {
+    $player = Player::factory()->published()->create(['name' => 'Ken Griffey Jr.', 'deceased_at' => now()->subYear()]);
+    Address::factory()->published()->email()->create(['signer_id' => $player->signer->id]);
+
+    $component = Livewire::test(GlobalSearch::class)
+        ->set('query', 'griffey')
+        ->assertDontSeeHtml('aria-label="Takes email requests"');
+
+    expect((bool) $component->get('players')->sole()->takes_email_requests)->toBeFalse();
+});

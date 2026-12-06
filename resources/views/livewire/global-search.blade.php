@@ -65,7 +65,7 @@
                                     <div class="flex-1 min-w-0">
                                         <p class="text-sm font-semibold text-gray-900 truncate flex items-center gap-1.5">
                                             <span class="truncate">{{ $player->name }}</span>
-                                            @if ($player->takes_email_requests && $player->is_not_deceased)
+                                            @if ($player->takes_email_requests)
                                                 <x-heroicon-o-envelope class="size-4 shrink-0 text-[#CB504B]" title="Takes email requests" aria-label="Takes email requests" />
                                             @endif
                                         </p>
