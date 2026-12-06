@@ -5,11 +5,13 @@ namespace App\Forms\Schema;
 use App\Actions\CreateFeedItem;
 use App\Actions\FlagStaleAddress;
 use App\Enums\FailureReason;
+use App\Enums\SendMethod;
 use App\Models\FeeMaterial;
 use App\Models\PostalMail;
 use App\Models\Signer;
 use App\Models\User;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -32,6 +34,7 @@ class PostalMailForm
     public static function schema(): array
     {
         return [
+            self::methodField(),
             DatePicker::make('date_sent')->required(),
             DatePicker::make('returned_date')
                 ->hidden(fn (Get $get): bool => self::hidesReturnedDate($get)),
@@ -52,6 +55,20 @@ class PostalMailForm
     }
 
     /**
+     * Whether the send went out by mail or as an email request.
+     */
+    public static function methodField(): Radio
+    {
+        return Radio::make('method')
+            ->label('How did you send it?')
+            ->options(SendMethod::class)
+            ->default(SendMethod::Mail)
+            ->inline()
+            ->required()
+            ->live();
+    }
+
+    /**
      * The failed toggle and the "What happened?" reason it reveals.
      *
      * @return array<int, Toggle|Select>
@@ -64,11 +81,44 @@ class PostalMailForm
                 ->live(),
             Select::make('failure_reason')
                 ->label('What happened?')
-                ->options(FailureReason::class)
+                ->options(fn (Get $get, ?Model $record): array => self::failureReasonOptions(self::sendMethodFor($get, $record)))
                 ->visible(fn (Get $get): bool => (bool) $get('is_failed'))
                 ->required(fn (Get $get, ?Model $record): bool => (bool) $get('is_failed') && ! $record?->getAttribute('is_failed'))
                 ->live(),
         ];
+    }
+
+    /**
+     * Failure reasons that fit how the send went out. An email request can't come back return-to-sender.
+     *
+     * @return array<string, string>
+     */
+    public static function failureReasonOptions(?SendMethod $method): array
+    {
+        return collect(FailureReason::cases())
+            ->reject(fn (FailureReason $reason): bool => $method === SendMethod::Email && $reason === FailureReason::ReturnToSender)
+            ->mapWithKeys(fn (FailureReason $reason): array => [$reason->value => $reason->getLabel()])
+            ->all();
+    }
+
+    /**
+     * The send method from the form's own method field, the record being edited, or the pending send picked to log a return against.
+     */
+    public static function sendMethodFor(Get $get, ?Model $record = null): ?SendMethod
+    {
+        $method = $get('method');
+
+        if (filled($method)) {
+            return $method instanceof SendMethod ? $method : SendMethod::tryFrom((string) $method);
+        }
+
+        if ($record instanceof PostalMail) {
+            return $record->method;
+        }
+
+        $postalMailId = $get('postal_mail_id');
+
+        return filled($postalMailId) ? PostalMail::query()->find($postalMailId)?->method : null;
     }
 
     public static function isNeverReturned(FailureReason|string|null $reason): bool

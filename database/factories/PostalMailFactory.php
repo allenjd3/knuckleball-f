@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\SendMethod;
 use App\Models\FeeMaterial;
 use App\Models\PostalMail;
 use App\Models\Signer;
@@ -41,6 +42,13 @@ class PostalMailFactory extends Factory
         return $this->state([
             'date_sent' => now()->subWeeks(2),
             'returned_date' => null,
+        ]);
+    }
+
+    public function byEmail(): static
+    {
+        return $this->state([
+            'method' => SendMethod::Email,
         ]);
     }
 

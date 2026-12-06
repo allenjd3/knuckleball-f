@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Actions\UpdateFeedItem;
 use App\Enums\FailureReason;
+use App\Enums\SendMethod;
 use App\Events\PostalMailDeleted;
 use App\Jobs\GenerateReturnCard;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,6 +21,15 @@ class PostalMail extends Model
     use HasFactory;
 
     protected $guarded = [];
+
+    /**
+     * Mirrors the column default so a newly created send knows its method before being refreshed.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'method' => SendMethod::Mail->value,
+    ];
 
     protected static function booted()
     {
@@ -138,6 +148,7 @@ class PostalMail extends Model
                 : null,
             'is_failed' => (bool) $this->is_failed,
             'failure_reason' => $this->failure_reason?->value,
+            'send_method' => ($this->method ?? SendMethod::Mail)->value,
             'card_photos' => $cardPhotos,
             'cards_count' => $cards->count(),
             ...$overrides,
@@ -159,6 +170,7 @@ class PostalMail extends Model
             'returned_date' => 'datetime',
             'is_failed' => 'boolean',
             'failure_reason' => FailureReason::class,
+            'method' => SendMethod::class,
         ];
     }
 }

@@ -4,8 +4,8 @@ namespace App\Livewire;
 
 use App\Actions\FlagStaleAddress;
 use App\Enums\ActivityFilter;
-use App\Enums\FailureReason;
 use App\Filament\Imports\PostalMailImporter;
+use App\Forms\Schema\PostalMailForm;
 use App\Models\CardSet;
 use App\Models\Feed;
 use App\Models\Pack;
@@ -233,7 +233,7 @@ class UserProfile extends Component implements HasActions, HasForms
             ->schema(fn (): array => $this->unlabeledFailures
                 ->map(fn (PostalMail $postalMail): Select => Select::make("reasons.{$postalMail->id}")
                     ->label(($postalMail->signer?->signable?->name ?? 'Unknown player') . ' · sent ' . ($postalMail->date_sent?->format('M j, Y') ?? '—'))
-                    ->options(FailureReason::class)
+                    ->options(PostalMailForm::failureReasonOptions($postalMail->method))
                     ->placeholder('Not sure'))
                 ->all())
             ->action(function (array $data): void {
