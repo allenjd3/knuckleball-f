@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Actions\FlagStaleAddress;
+use App\Forms\Schema\AddressForm;
 use App\Forms\Schema\FeeForm;
 use App\Forms\Schema\PostalMailForm;
 use App\Models\Address;
@@ -86,7 +87,7 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
     }
 
     #[Computed]
-    public function address()
+    public function address(): ?Address
     {
         return $this->player->address();
     }
@@ -108,6 +109,18 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
         }
 
         return 'Mail to this player was recently returned to sender. This address may be outdated.';
+    }
+
+    #[Computed]
+    public function emailAddress(): ?Address
+    {
+        return $this->player->emailAddress();
+    }
+
+    #[Computed]
+    public function canViewAddresses(): bool
+    {
+        return (bool) request()->user()?->can('viewAny', Address::class);
     }
 
     #[Computed]
@@ -133,11 +146,7 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
             ->model(Address::class)
             ->authorize(fn () => request()->user()?->can('create', Address::class))
             ->schema([
-                TextInput::make('address_1')->required(),
-                TextInput::make('address_2'),
-                TextInput::make('city')->required(),
-                TextInput::make('state')->required(),
-                TextInput::make('postal_code')->required(),
+                ...AddressForm::schema(),
                 DatePicker::make('expires_at')
                     ->label('Temporary — expires on')
                     ->helperText('Leave blank for a permanent address. Once this date passes, the address is archived automatically (still visible/editable in the admin panel).')
@@ -155,7 +164,7 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
                             'published_at' => request()->user()->isSuperAdmin() ? now() : null,
                         ]);
 
-                    unset($this->address);
+                    unset($this->address, $this->emailAddress);
 
                     return $address;
                 }

@@ -81,7 +81,7 @@
                 <p class="text-xs font-bold uppercase tracking-widest text-gray-400 mb-1">Address</p>
                 @if ($this->address?->exists || $this->address?->exists && $this->hasUnpublishedAddress)
                     @if ($this->player->is_not_deceased)
-                        @can('viewAny', App\Models\Address::class)
+                        @if ($this->canViewAddresses)
                             <p>{{ $this->address->address_1 }}</p>
                             <p>{{ $this->address->address_2 }}</p>
                             <p>{{ $this->address->city }}, {{ $this->address->state }}</p>
@@ -100,7 +100,7 @@
                                 <a href="{{ route('login') }}" class="font-bold hover:underline">Login</a>
                             @endguest
                             </p>
-                        @endcan
+                        @endif
                     @else
                         <div class="border-4 border-dashed border-gray-200 mb-2 rounded-xl h-8 w-full">&nbsp;</div>
                         <div class="border-4 border-dashed border-gray-200 rounded-xl h-8 w-full">&nbsp;</div>
@@ -128,6 +128,24 @@
                                 <div class="mt-4">{{ $this->createAddress }}</div>
                             @endcan
                         @endguest
+                    </div>
+                @endif
+
+                @if ($this->emailAddress && $this->player->is_not_deceased)
+                    <div class="mt-3">
+                        <p class="text-xs font-bold uppercase tracking-widest text-gray-400 mb-1">Email Requests</p>
+                        @if ($this->canViewAddresses)
+                            <a href="mailto:{{ $this->emailAddress->email }}" class="inline-flex items-center gap-1.5 font-semibold text-[#CB504B] hover:underline break-all">
+                                <x-heroicon-o-envelope class="size-4 shrink-0" />
+                                {{ $this->emailAddress->email }}
+                            </a>
+                        @else
+                            <p class="text-sm text-gray-500">This player takes email requests. Only authorized users can view it.
+                            @guest
+                                <a href="{{ route('login') }}" class="font-bold hover:underline">Login</a>
+                            @endguest
+                            </p>
+                        @endif
                     </div>
                 @endif
 
