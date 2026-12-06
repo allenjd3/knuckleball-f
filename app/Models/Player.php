@@ -81,7 +81,7 @@ class Player extends Model
 
     public function address()
     {
-        return $this->addresses()->latest()->published()->notRejected()->notExpired()->first();
+        return $this->signer->currentAddress();
     }
 
     public function path(): string

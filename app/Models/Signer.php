@@ -25,6 +25,14 @@ class Signer extends Model
         return $this->hasMany(Address::class);
     }
 
+    /**
+     * The newest published address that hasn't been rejected or expired.
+     */
+    public function currentAddress(): ?Address
+    {
+        return $this->addresses()->latest()->published()->notRejected()->notExpired()->first();
+    }
+
     public function postalMails(): HasMany
     {
         return $this->hasMany(PostalMail::class);

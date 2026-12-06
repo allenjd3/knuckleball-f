@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Actions\CreateFeedItem;
+use App\Actions\FlagStaleAddress;
 use App\Enums\SetEntryStatus;
 use App\Forms\Schema\PostalMailForm;
 use App\Http\Controllers\ReturnCardController;
@@ -159,6 +160,8 @@ class FeedComposer extends Component implements HasActions, HasForms
                         'returned_date' => PostalMailForm::isNeverReturned($data['failure_reason']) ? null : data_get($data, 'returned_date'),
                         'comment' => $data['comment'] ?? $postalMail->comment,
                     ]);
+
+                    FlagStaleAddress::afterFailure($postalMail);
 
                     $this->dispatch('feed-updated');
 

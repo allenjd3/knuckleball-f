@@ -53,6 +53,9 @@ class Address extends Model
         return [
             'published_at' => 'datetime',
             'expires_at' => 'datetime',
+            'rts_flagged_at' => 'datetime',
+            'rts_counted_from' => 'datetime',
+            'rts_expired_at' => 'datetime',
             'reject' => 'boolean',
         ];
     }
