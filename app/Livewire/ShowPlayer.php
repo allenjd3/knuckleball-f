@@ -159,7 +159,7 @@ class ShowPlayer extends Component implements HasActions, HasForms, HasTable
                         ->signer
                         ->addresses()
                         ->create([
-                            ...AddressForm::withoutOtherTypeFields($data),
+                            ...$data,
                             'user_id' => request()->user()->id,
                             'published_at' => request()->user()->isSuperAdmin() ? now() : null,
                         ]);

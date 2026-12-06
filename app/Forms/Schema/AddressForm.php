@@ -3,6 +3,7 @@
 namespace App\Forms\Schema;
 
 use App\Enums\AddressType;
+use App\Models\Address;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Utilities\Get;
@@ -24,63 +25,49 @@ class AddressForm
                 ->default(AddressType::Mail)
                 ->inline()
                 ->required()
-                ->live(),
+                ->live()
+                ->disabledOn('edit')
+                ->helperText(fn (string $operation): ?string => $operation === 'edit' ? 'To switch between mail and email, add a new contact instead.' : null),
             TextInput::make('address_1')
-                ->visible(fn (Get $get): bool => self::isMailing($get))
-                ->required(fn (Get $get): bool => self::isMailing($get))
+                ->visible(fn (Get $get, ?Address $record): bool => self::isMailing($get, $record))
+                ->required(fn (Get $get, ?Address $record): bool => self::isMailing($get, $record))
                 ->string()
                 ->maxLength(255),
             TextInput::make('address_2')
-                ->visible(fn (Get $get): bool => self::isMailing($get))
+                ->visible(fn (Get $get, ?Address $record): bool => self::isMailing($get, $record))
                 ->nullable()
                 ->string()
                 ->maxLength(255),
             TextInput::make('city')
-                ->visible(fn (Get $get): bool => self::isMailing($get))
-                ->required(fn (Get $get): bool => self::isMailing($get))
+                ->visible(fn (Get $get, ?Address $record): bool => self::isMailing($get, $record))
+                ->required(fn (Get $get, ?Address $record): bool => self::isMailing($get, $record))
                 ->string()
                 ->maxLength(255),
             TextInput::make('state')
-                ->visible(fn (Get $get): bool => self::isMailing($get))
-                ->required(fn (Get $get): bool => self::isMailing($get))
+                ->visible(fn (Get $get, ?Address $record): bool => self::isMailing($get, $record))
+                ->required(fn (Get $get, ?Address $record): bool => self::isMailing($get, $record))
                 ->string()
                 ->maxLength(255),
             TextInput::make('postal_code')
-                ->visible(fn (Get $get): bool => self::isMailing($get))
-                ->required(fn (Get $get): bool => self::isMailing($get))
+                ->visible(fn (Get $get, ?Address $record): bool => self::isMailing($get, $record))
+                ->required(fn (Get $get, ?Address $record): bool => self::isMailing($get, $record))
                 ->string()
                 ->maxLength(255),
             TextInput::make('email')
                 ->label('Email for autograph requests')
-                ->visible(fn (Get $get): bool => ! self::isMailing($get))
-                ->required(fn (Get $get): bool => ! self::isMailing($get))
+                ->visible(fn (Get $get, ?Address $record): bool => ! self::isMailing($get, $record))
+                ->required(fn (Get $get, ?Address $record): bool => ! self::isMailing($get, $record))
                 ->email()
                 ->maxLength(255),
         ];
     }
 
     /**
-     * Clear the fields that belong to the other contact type, so switching a contact
-     * from mail to email (or back) doesn't leave the old details behind.
-     *
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
+     * An existing contact keeps its saved type, since the type can't change on edit.
      */
-    public static function withoutOtherTypeFields(array $data): array
+    private static function isMailing(Get $get, ?Address $record): bool
     {
-        $type = $data['type'] ?? null;
-        $isEmail = ($type instanceof AddressType ? $type : AddressType::tryFrom((string) $type)) === AddressType::Email;
-
-        $fieldsToClear = $isEmail
-            ? ['address_1', 'address_2', 'city', 'state', 'postal_code']
-            : ['email'];
-
-        return [...$data, ...array_fill_keys($fieldsToClear, null)];
-    }
-
-    private static function isMailing(Get $get): bool
-    {
-        $type = $get('type');
+        $type = $record?->type ?? $get('type');
 
         return ($type instanceof AddressType ? $type : AddressType::tryFrom((string) $type)) !== AddressType::Email;
     }
